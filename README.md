@@ -1,56 +1,68 @@
-# Welcome to your Expo app 👋
+# Cue
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Cue is a screen-aware co-pilot built with React Native and Expo. It includes a frosted-glass orb, onboarding, a mobile-first assistant hub, Explore, and a screen-context playground. AI requests go through a Supabase Edge Function; provider secrets are never bundled in the client.
 
-## Get started
+## Install
 
-1. Install dependencies
+The SDK-compatible Expo and native modules:
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```powershell
+npx expo install expo-notifications expo-device @react-native-google-signin/google-signin expo-clipboard
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+The Supabase JavaScript client:
 
-### Other setup steps
+```powershell
+npm install @supabase/supabase-js react-native-url-polyfill
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Configure local keys
 
-## Learn more
+The root `.env` and `supabase/.env` contain untracked placeholders. For local Expo Web testing only, add your Groq key to `EXPO_PUBLIC_GROQ_API_KEY`; that key is bundled into the client and must not be used in a production build. Production requests should go through the Supabase Edge Function, using `GROQ_API_KEY` (or `AI_API_KEY`) only as a server secret. Configure the Supabase URL and anon/publishable key when using the Edge Function, and never put the Firebase service-account JSON in an `EXPO_PUBLIC_` variable.
 
-To learn more about developing your project with Expo, look at the following resources:
+```powershell
+Copy-Item .env.example .env
+Copy-Item supabase\.env.example supabase\.env
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+`EXPO_PUBLIC_AI_PROVIDER` is a client-side label; set the actual provider in `supabase/.env` with `AI_PROVIDER`. Supported OpenAI-compatible providers are Groq, OpenRouter, OpenAI, Mistral, Together, and custom endpoints. `AI_API_KEY` is the provider-neutral server secret; Groq can alternatively use `GROQ_API_KEY`. `AI_BASE_URL`, `AI_MODEL`, and `AI_VISION_MODEL` override provider defaults. Keep anonymous AI disabled except for short-lived local testing.
 
-## Join the community
+## Set up Supabase
 
-Join our community of developers creating universal apps.
+1. Create a Supabase project and configure Google under **Authentication → Providers**. Use the Google Web OAuth client ID and secret there.
+2. Link this checkout and apply the schema:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+   ```powershell
+   npx supabase login
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push
+   ```
+
+3. Configure and deploy the Edge Function:
+
+   ```powershell
+   npx supabase secrets set --env-file supabase\.env
+   npx supabase functions deploy cue-ai
+   ```
+
+The function validates Supabase user sessions itself. Guest sign-in requires enabling anonymous sign-ins in Supabase Auth. Usage logs store request lengths and token/latency metadata, not raw screen contents or prompts.
+
+## Native Google Sign-In and push notifications
+
+Native Google Sign-In and remote push notifications require an Expo development build; neither native feature runs in Expo Go. Add Firebase's `google-services.json` at the path configured in `app.json`; `app.config.js` applies that path only after the file exists, so web and placeholder-key builds remain valid. Add the matching `GoogleService-Info.plist` and iOS URL scheme before building for iOS. Configure FCM/APNs credentials for your development build. The web app intentionally skips native push registration.
+
+```powershell
+npx expo run:android
+npx expo run:ios
+```
+
+On Windows, build iOS using Expo Build/EAS rather than `expo run:ios`.
+
+## Run and verify
+
+```powershell
+npx expo start --web
+npx expo lint
+npx tsc --noEmit
+npx expo-doctor
+```

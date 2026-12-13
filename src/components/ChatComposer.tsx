@@ -1,0 +1,292 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  Image,
+  StyleSheet,
+  TextInput,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+} from 'react-native-reanimated';
+
+import { CueCustomIcon } from '@/components/CueCustomIcon';
+import { PressableCard } from '@/components/PressableCard';
+import { ToolsPopoverMenu, type ComposerToolId } from '@/components/ToolsPopoverMenu';
+import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
+
+type SpringButtonProps = {
+  accessibilityLabel: string;
+  children: ReactNode;
+  disabled?: boolean;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+};
+
+function SpringButton({
+  accessibilityLabel,
+  children,
+  disabled = false,
+  onPress,
+  style,
+}: SpringButtonProps) {
+  return (
+    <PressableCard
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={onPress}
+      style={style}>
+      <View style={styles.buttonHit}>
+        {children}
+      </View>
+    </PressableCard>
+  );
+}
+
+type ChatComposerProps = {
+  value: string;
+  selectedImageUri?: string;
+  loading: boolean;
+  onChangeText: (value: string) => void;
+  onSubmit: () => void;
+  onPressAttachment: () => void;
+  onPressVoice: () => void;
+  onRemoveImage: () => void;
+  onSelectTool: (tool: ComposerToolId) => void;
+};
+
+export function ChatComposer({
+  value,
+  selectedImageUri,
+  loading,
+  onChangeText,
+  onSubmit,
+  onPressAttachment,
+  onPressVoice,
+  onRemoveImage,
+  onSelectTool,
+}: ChatComposerProps) {
+  const { theme } = useCueTheme();
+  const [inputHeight, setInputHeight] = useState(42);
+  const [toolsVisible, setToolsVisible] = useState(false);
+  const hasDraft = value.trim().length > 0 || Boolean(selectedImageUri);
+
+  return (
+    <View style={styles.container}>
+      {toolsVisible ? (
+        <ToolsPopoverMenu
+          onClose={() => setToolsVisible(false)}
+          onSelect={(tool) => {
+            setToolsVisible(false);
+            onSelectTool(tool);
+          }}
+        />
+      ) : null}
+      <SpringButton
+        accessibilityLabel="Open attachments and actions"
+        onPress={onPressAttachment}
+        style={[styles.plusButton, { backgroundColor: theme.surfacePill }]}>
+        <CueCustomIcon name="plus" size={21} color={theme.textPrimary} strokeWidth={2} />
+      </SpringButton>
+
+      <View
+        style={[
+          styles.capsule,
+          {
+            backgroundColor: theme.surfacePill,
+            borderColor: theme.borderSubtle,
+          },
+        ]}>
+        {selectedImageUri ? (
+          <View style={styles.attachmentPreview}>
+            <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
+            <SpringButton
+              accessibilityLabel="Remove attached image"
+              onPress={onRemoveImage}
+              style={[styles.removeImageButton, { backgroundColor: theme.surfaceElevated }]}>
+              <CueCustomIcon name="close" size={14} color={theme.textPrimary} />
+            </SpringButton>
+          </View>
+        ) : null}
+        <View style={styles.inputRow}>
+          <TextInput
+            accessibilityLabel="Ask Cue anything"
+            placeholder="Ask me anytime..."
+            placeholderTextColor={theme.textSecondary}
+            value={value}
+            multiline
+            scrollEnabled={false}
+            onContentSizeChange={(event) => {
+              const contentHeight = event.nativeEvent.contentSize?.height;
+              if (typeof contentHeight === 'number') {
+                setInputHeight(Math.max(42, Math.min(120, contentHeight)));
+              }
+            }}
+            onChangeText={(text) => {
+              onChangeText(text);
+              if (!text) setInputHeight(42);
+            }}
+            onSubmitEditing={onSubmit}
+            returnKeyType="send"
+            textAlignVertical="center"
+            style={[
+              styles.input,
+              { color: theme.textPrimary, height: inputHeight },
+            ]}
+          />
+          <SpringButton
+            accessibilityLabel="Open Cue tools"
+            onPress={() => setToolsVisible((visible) => !visible)}
+            style={styles.libraryButton}>
+            <CueCustomIcon name="tools" size={19} color={theme.textSecondary} strokeWidth={1.9} />
+          </SpringButton>
+          <Animated.View
+            key={hasDraft ? 'send' : 'voice'}
+            entering={FadeIn.duration(150)}
+            exiting={FadeOut.duration(110)}>
+            <SpringButton
+              accessibilityLabel={hasDraft ? 'Send message to Cue' : 'Voice input'}
+              disabled={hasDraft && loading}
+              onPress={hasDraft ? onSubmit : onPressVoice}
+              style={[
+                styles.trailingButton,
+                {
+                  backgroundColor: hasDraft
+                    ? theme.accentPrimary
+                    : theme.mode === 'dark'
+                      ? tokens.colors.dark.primaryText
+                      : tokens.colors.light.primaryText,
+                },
+                hasDraft && loading ? styles.disabled : null,
+              ]}>
+              {hasDraft ? (
+                <CueCustomIcon
+                  name="arrow-up"
+                  size={20}
+                  color={tokens.colors.dark.primaryText}
+                  strokeWidth={2.2}
+                />
+              ) : (
+                <CueCustomIcon
+                  name="voice-wave"
+                  size={19}
+                  color={theme.mode === 'dark'
+                    ? tokens.colors.dark.canvas
+                    : tokens.colors.light.primaryText}
+                  strokeWidth={2}
+                />
+              )}
+            </SpringButton>
+          </Animated.View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    position: 'relative',
+    zIndex: 2,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: tokens.spacing.sm,
+  },
+  buttonHit: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusButton: {
+    width: 42,
+    height: 42,
+    borderRadius: tokens.radius.pill,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 7,
+  },
+  capsule: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    borderWidth: tokens.spacing.hairline,
+    borderRadius: tokens.radius.pill,
+    borderCurve: 'continuous',
+    paddingHorizontal: 7,
+    paddingTop: 6,
+    paddingBottom: 6,
+    shadowColor: tokens.colors.dark.canvas,
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 4,
+  },
+  attachmentPreview: {
+    alignSelf: 'flex-start',
+    marginLeft: 5,
+    marginTop: 2,
+    marginBottom: 4,
+    position: 'relative',
+  },
+  previewImage: {
+    width: 50,
+    height: 42,
+    borderRadius: tokens.radius.sm + tokens.spacing.xxs,
+    borderCurve: 'continuous',
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.colors.dark.hairline,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    minHeight: 42,
+    gap: 2,
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
+    maxHeight: 120,
+    paddingHorizontal: 6,
+    paddingVertical: 9,
+    fontFamily: tokens.typography.fontFamily.body,
+    fontSize: tokens.typography.size.body,
+    lineHeight: 21,
+  },
+  libraryButton: {
+    width: 36,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trailingButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+});

@@ -1,0 +1,4 @@
+[functions.cue-ai]
+# The handler verifies Supabase user tokens itself so that the explicit dev-only
+# anonymous mode can be enabled without weakening authentication in normal use.
+verify_jwt = false

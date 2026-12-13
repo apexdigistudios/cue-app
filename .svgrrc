@@ -1,0 +1,23 @@
+{
+  "replaceAttrValues": {
+    "#231f20": "{props.fill}"
+  },
+  "svgoConfig": {
+    "plugins": [
+      {
+        "name": "preset-default",
+        "params": {
+          "overrides": {
+            "inlineStyles": {
+              "onlyMatchedOnce": false
+            },
+            "removeViewBox": false,
+            "removeUnknownsAndDefaults": false,
+            "convertColors": false
+          }
+        }
+      },
+      "convertStyleToAttrs"
+    ]
+  }
+}

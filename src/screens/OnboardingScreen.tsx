@@ -1,0 +1,648 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { CueOrb, type CueOrbMood } from '@/components/CueOrb';
+import { ThemePicker } from '@/components/ThemePicker';
+import { useCueTheme } from '@/theme/ThemeProvider';
+import { typography } from '@/theme/typography';
+
+const slides = [
+  { eyebrow: 'MEET YOUR SCREEN SIDEKICK', title: 'Hi! I’m Cue.' },
+  { eyebrow: 'A LITTLE CONTEXT GOES A LONG WAY', title: 'Cue gets the moment.' },
+  { eyebrow: 'RIGHT THERE, OUT OF THE WAY', title: 'Keep Cue close.' },
+];
+
+const examples: {
+  title: string;
+  detail: string;
+  sample: string;
+  mood: CueOrbMood;
+}[] = [
+  {
+    title: 'Chat & Rizz',
+    detail: 'Find the right words and the right tone.',
+    sample: '“Try: okay, now you have my attention 👀”',
+    mood: 'rizz',
+  },
+  {
+    title: 'Videos & Scenes',
+    detail: 'Ask about the frame, image, or moment.',
+    sample: '“The soft light makes this scene feel like early morning.”',
+    mood: 'curious',
+  },
+  {
+    title: 'Books & News',
+    detail: 'Get the big idea without losing the nuance.',
+    sample: '“Here’s the key point, in plain language.”',
+    mood: 'thinking',
+  },
+];
+
+const hookMoods: CueOrbMood[] = ['idle', 'curious', 'hype', 'rizz', 'thinking'];
+const hookCopy = [
+  'Your screen-aware co-pilot, always ready when a thought needs a second brain.',
+  'A new message? Cue can help you find the words.',
+  'A story, a scene, a tricky detail? Cue can help make it click.',
+  'Tap the orb and watch Cue wake up.',
+  'Nothing happens until you choose to ask.',
+];
+
+export default function OnboardingScreen() {
+  const {
+    theme,
+    themeId,
+    selectTheme,
+    edgeOrbEnabled,
+    setEdgeOrbEnabled,
+    completeOnboarding,
+  } = useCueTheme();
+  const [slide, setSlide] = useState(0);
+  const [activeExample, setActiveExample] = useState(0);
+  const [hookMood, setHookMood] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const next = () => {
+    setError(null);
+    setSlide((value) => Math.min(value + 1, slides.length - 1));
+  };
+  const previous = () => {
+    setError(null);
+    setSlide((value) => Math.max(value - 1, 0));
+  };
+
+  const finish = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await completeOnboarding();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Could not save your settings.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleEdgeOrb = (enabled: boolean) => {
+    setError(null);
+    void setEdgeOrbEnabled(enabled).catch((failure: unknown) => {
+      setError(failure instanceof Error ? failure.message : 'Could not save Edge Orb settings.');
+    });
+  };
+
+  return (
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+      <View style={styles.screen}>
+        <View style={styles.topBar}>
+          <View style={styles.brand}>
+            <LinearGradient
+              colors={[theme.accentPrimary, theme.accentSecondary]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.brandMark}>
+              <Text style={styles.brandLetter}>c</Text>
+            </LinearGradient>
+            <Text style={[styles.brandName, { color: theme.textPrimary }]}>cue</Text>
+          </View>
+          <Text style={[styles.counter, { color: theme.textSecondary }]}>
+            0{slide + 1} / 0{slides.length}
+          </Text>
+        </View>
+
+        <View style={styles.progressRow}>
+          {slides.map((item, index) => (
+            <View
+              key={item.eyebrow}
+              style={[
+                styles.progress,
+                { backgroundColor: index <= slide ? theme.textPrimary : theme.borderSubtle },
+              ]}
+            />
+          ))}
+        </View>
+
+        <ScrollView
+          key={slide}
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.content}>
+            <Animated.Text
+              entering={FadeInUp.duration(420)}
+              style={[styles.eyebrow, { color: theme.accentPrimary }]}>
+              {slides[slide].eyebrow}
+            </Animated.Text>
+            <Animated.Text
+              entering={FadeInUp.delay(80).duration(520)}
+              style={[styles.heading, { color: theme.textPrimary }]}>
+              {slides[slide].title}
+            </Animated.Text>
+
+            {slide === 0 && (
+              <View style={styles.hook}>
+                <Animated.View entering={FadeInDown.delay(130).springify()} style={styles.orbStage}>
+                  <CueOrb
+                    mood={hookMoods[hookMood]}
+                    size={208}
+                    onPress={() => setHookMood((value) => (value + 1) % hookMoods.length)}
+                    accessibilityLabel="Tap to see Cue react"
+                  />
+                </Animated.View>
+                <Text style={[styles.hookHeadline, { color: theme.textPrimary }]}>
+                  Your screen, with a second brain.
+                </Text>
+                <Text style={[styles.description, { color: theme.textSecondary }]}>
+                  {hookCopy[hookMood]}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setHookMood((value) => (value + 1) % hookMoods.length)}
+                  style={[styles.tapHint, { backgroundColor: theme.surfaceElevated }]}>
+                  <View style={[styles.liveDot, { backgroundColor: theme.accentSecondary }]} />
+                  <Text style={[styles.tapHintText, { color: theme.textSecondary }]}>
+                    TAP THE ORB TO SAY HELLO
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            {slide === 1 && (
+              <View style={styles.examples}>
+                <Text style={[styles.description, { color: theme.textSecondary }]}>
+                  Messages, movies, books, and news. Cue meets you where you are.
+                </Text>
+                <View style={styles.themePickerSection}>
+                  <Text style={[styles.themePickerTitle, { color: theme.textPrimary }]}>
+                    Choose your appearance
+                  </Text>
+                  <ThemePicker
+                    selectedTheme={themeId}
+                    compact
+                    onSelect={(nextTheme) => {
+                      void selectTheme(nextTheme).catch((failure: unknown) => {
+                        setError(
+                          failure instanceof Error
+                            ? failure.message
+                            : 'Could not save your appearance.',
+                        );
+                      });
+                    }}
+                  />
+                </View>
+                <View style={styles.exampleOrb}>
+                  <CueOrb
+                    mood={examples[activeExample].mood}
+                    size={146}
+                    onPress={() => setActiveExample((value) => (value + 1) % examples.length)}
+                    accessibilityLabel={`${examples[activeExample].title} example`}
+                  />
+                </View>
+                <Animated.View
+                  key={examples[activeExample].sample}
+                  entering={FadeInUp.springify().damping(16)}
+                  style={[
+                    styles.sampleCard,
+                    { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+                  ]}>
+                  <Text style={[styles.sampleKicker, { color: theme.accentPrimary }]}>
+                    A CUE FOR THIS MOMENT
+                  </Text>
+                  <Text style={[styles.sampleText, { color: theme.textPrimary }]}>
+                    {examples[activeExample].sample}
+                  </Text>
+                </Animated.View>
+                <View style={styles.exampleChoices}>
+                  {examples.map((example, index) => {
+                    const selected = index === activeExample;
+                    return (
+                      <Pressable
+                        key={example.title}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => setActiveExample(index)}
+                        style={[
+                          styles.exampleChoice,
+                          {
+                            backgroundColor: selected ? theme.surfaceElevated : theme.surface,
+                            borderColor: selected ? theme.accentPrimary : theme.borderSubtle,
+                          },
+                        ]}>
+                        <Text
+                          style={[
+                            styles.exampleChoiceText,
+                            { color: selected ? theme.textPrimary : theme.textSecondary },
+                          ]}>
+                          {example.title}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.exampleDetail, { color: theme.textSecondary }]}>
+                  {examples[activeExample].detail}
+                </Text>
+              </View>
+            )}
+
+            {slide === 2 && (
+              <View style={styles.edgeSetup}>
+                <Text style={[styles.description, { color: theme.textSecondary }]}>
+                  A small glass orb can dock to the edge of your screen. Drag it to either side,
+                  then tap to open Cue—without covering what you’re reading.
+                </Text>
+                <View
+                  style={[
+                    styles.edgePreview,
+                    { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+                  ]}>
+                  <View style={styles.previewCopy}>
+                    <Text style={[styles.previewKicker, { color: theme.accentPrimary }]}>
+                      A NOTE, LEFT OPEN
+                    </Text>
+                    <Text style={[styles.previewTitle, { color: theme.textPrimary }]}>
+                      Keep your place.
+                    </Text>
+                    <Text style={[styles.previewLine, { backgroundColor: theme.borderSubtle }]} />
+                    <Text style={[styles.previewLine, styles.previewLineShort, { backgroundColor: theme.borderSubtle }]} />
+                    <Text style={[styles.previewLine, { backgroundColor: theme.borderSubtle }]} />
+                  </View>
+                  <View style={styles.previewOrb}>
+                    <CueOrb mood="fadedEdge" size={70} opacity={0.38} />
+                  </View>
+                </View>
+                <View
+                  style={[
+                    styles.permissionCard,
+                    { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+                  ]}>
+                  <View style={styles.permissionCopy}>
+                    <Text style={[styles.permissionTitle, { color: theme.textPrimary }]}>
+                      Enable Edge Orb
+                    </Text>
+                    <Text style={[styles.permissionDescription, { color: theme.textSecondary }]}>
+                      Preview preference only. Device permissions can be set up later.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={edgeOrbEnabled}
+                    onValueChange={toggleEdgeOrb}
+                    trackColor={{ false: theme.borderSubtle, true: theme.textPrimary }}
+                    thumbColor={theme.surfaceElevated}
+                    accessibilityLabel="Enable Edge Orb"
+                  />
+                </View>
+                <Text style={[styles.permissionNote, { color: theme.textSecondary }]}>
+                  Screen context is never shared silently. You stay in control.
+                </Text>
+              </View>
+            )}
+          </View>
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {error ? (
+            <Text accessibilityRole="alert" style={[styles.error, { color: theme.warning }]}>
+              {error}
+            </Text>
+          ) : null}
+          <View style={styles.footerActions}>
+            {slide === 0 ? (
+              <Pressable disabled={busy} onPress={finish} style={styles.skipButton}>
+                <Text style={[styles.skipText, { color: theme.textSecondary }]}>Skip</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={previous} style={styles.backButton}>
+                <Text style={[styles.backText, { color: theme.textSecondary }]}>Back</Text>
+              </Pressable>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={slide === slides.length - 1 ? finish : next}
+              style={styles.continueButton}>
+              <View
+                style={[
+                  styles.continueInner,
+                  { backgroundColor: theme.textPrimary },
+                ]}>
+                {busy ? (
+                  <ActivityIndicator color={theme.background} />
+                ) : (
+                  <Text style={[styles.continueText, { color: theme.background }]}>
+                    {slide === slides.length - 1 ? 'Launch Cue' : 'Continue'}
+                  </Text>
+                )}
+              </View>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+  screen: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+  },
+  topBar: {
+    height: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  brandMark: {
+    width: 28,
+    height: 28,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandLetter: {
+    color: '#FFFFFF',
+    fontFamily: typography.display,
+    fontSize: 20,
+  },
+  brandName: {
+    fontFamily: typography.display,
+    fontSize: 20,
+    letterSpacing: -0.8,
+  },
+  counter: {
+    fontFamily: typography.mono,
+    fontSize: 9,
+    letterSpacing: 0.9,
+  },
+  progressRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 11,
+  },
+  progress: {
+    height: 3,
+    flex: 1,
+    borderRadius: 2,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 16,
+  },
+  content: {
+    flex: 1,
+    paddingTop: 16,
+  },
+  eyebrow: {
+    fontFamily: typography.mono,
+    fontSize: 8,
+    letterSpacing: 1,
+    marginBottom: 9,
+  },
+  heading: {
+    fontFamily: typography.display,
+    fontSize: 32,
+    lineHeight: 39,
+    letterSpacing: -1.2,
+    marginBottom: 10,
+  },
+  hook: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  orbStage: {
+    marginTop: 3,
+    marginBottom: 6,
+  },
+  hookHeadline: {
+    fontFamily: typography.displayMedium,
+    fontSize: 20,
+    lineHeight: 27,
+    letterSpacing: -0.4,
+    textAlign: 'center',
+    marginTop: 7,
+  },
+  description: {
+    fontFamily: typography.body,
+    fontSize: 15,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  tapHint: {
+    minHeight: 39,
+    width: '100%',
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  tapHintText: {
+    fontFamily: typography.mono,
+    fontSize: 8,
+    letterSpacing: 0.5,
+  },
+  examples: {
+    flex: 1,
+  },
+  themePickerSection: {
+    gap: 5,
+    marginBottom: 8,
+  },
+  themePickerTitle: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 14,
+  },
+  exampleOrb: {
+    alignSelf: 'center',
+    marginTop: -4,
+    marginBottom: 7,
+  },
+  sampleCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  sampleKicker: {
+    fontFamily: typography.mono,
+    fontSize: 7,
+    letterSpacing: 0.8,
+    marginBottom: 5,
+  },
+  sampleText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  exampleChoices: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  exampleChoice: {
+    minHeight: 34,
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  exampleChoiceText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 12,
+  },
+  exampleDetail: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 9,
+  },
+  edgeSetup: {
+    flex: 1,
+    gap: 10,
+  },
+  edgePreview: {
+    minHeight: 172,
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    padding: 16,
+    overflow: 'hidden',
+    justifyContent: 'center',
+  },
+  previewCopy: {
+    width: '74%',
+    gap: 10,
+  },
+  previewKicker: {
+    fontFamily: typography.mono,
+    fontSize: 7,
+    letterSpacing: 0.7,
+  },
+  previewTitle: {
+    fontFamily: typography.displayMedium,
+    fontSize: 18,
+  },
+  previewLine: {
+    height: 5,
+    width: '94%',
+    borderRadius: 3,
+    opacity: 0.75,
+  },
+  previewLineShort: {
+    width: '68%',
+  },
+  previewOrb: {
+    position: 'absolute',
+    right: -14,
+    top: 45,
+  },
+  permissionCard: {
+    minHeight: 72,
+    borderWidth: 1,
+    borderRadius: 17,
+    borderCurve: 'continuous',
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  permissionCopy: {
+    flex: 1,
+  },
+  permissionTitle: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 11,
+  },
+  permissionDescription: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 3,
+  },
+  permissionNote: {
+    fontFamily: typography.body,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  footer: {
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+  error: {
+    fontFamily: typography.body,
+    fontSize: 10,
+    marginBottom: 6,
+  },
+  footerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  skipButton: {
+    minWidth: 70,
+    paddingVertical: 14,
+  },
+  backButton: {
+    minWidth: 70,
+    paddingVertical: 14,
+  },
+  skipText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 12,
+  },
+  backText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 12,
+  },
+  continueButton: {
+    minWidth: 148,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  continueInner: {
+    minHeight: 49,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  continueText: {
+    fontFamily: typography.bodyBold,
+    fontSize: 15,
+  },
+});

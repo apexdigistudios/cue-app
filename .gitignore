@@ -31,7 +31,11 @@ yarn-error.*
 *.pem
 
 # local env files
+/.env
+supabase/.env
 .env*.local
+google-services.json
+GoogleService-Info.plist
 
 # typescript
 *.tsbuildinfo
