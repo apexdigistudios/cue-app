@@ -224,7 +224,7 @@ export function CueOrb({
           styles.sphere,
           sizeStyle,
           {
-            shadowColor: tokens.colors.dark.canvas,
+            shadowColor: tokens.colors.effects.shadow,
             shadowOpacity: mood === 'fadedEdge' ? 0.08 : 0.2,
           },
           sphereStyle,
@@ -239,7 +239,16 @@ export function CueOrb({
           locations={[0, 0.36, 0.74, 1]}
           start={{ x: 0.12, y: 0.05 }}
           end={{ x: 0.9, y: 0.96 }}
-          style={[styles.glassBase, sizeStyle]}>
+          style={[
+            styles.glassBase,
+            sizeStyle,
+            {
+              borderColor:
+                theme.mode === 'dark'
+                  ? tokens.colors.effects.orbHighlight
+                  : tokens.colors.effects.orbOuterRimLight,
+            },
+          ]}>
           <Animated.View
             pointerEvents="none"
             style={[
@@ -290,6 +299,10 @@ export function CueOrb({
                 top: size * 0.075,
                 bottom: size * 0.075,
                 borderRadius: size / 2,
+                borderColor:
+                  theme.mode === 'dark'
+                    ? tokens.colors.effects.orbInnerRim
+                    : tokens.colors.effects.orbInnerRimLight,
               },
             ]}
           />

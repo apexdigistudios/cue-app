@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CueOrb, type CueOrbMood } from '@/components/CueOrb';
 import { ThemePicker } from '@/components/ThemePicker';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 const slides = [
@@ -382,7 +383,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   brandLetter: {
-    color: '#FFFFFF',
+    color: tokens.ai.onAccent,
     fontFamily: typography.display,
     fontSize: 20,
   },

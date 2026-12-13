@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import {
   Image,
   StyleSheet,
+  Text,
   TextInput,
   View,
   type StyleProp,
@@ -16,6 +17,7 @@ import Animated, {
 import { CueCustomIcon } from '@/components/CueCustomIcon';
 import { PressableCard } from '@/components/PressableCard';
 import { ToolsPopoverMenu, type ComposerToolId } from '@/components/ToolsPopoverMenu';
+import type { CueToolMode } from '@/services/aiService';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 
@@ -51,24 +53,35 @@ function SpringButton({
 type ChatComposerProps = {
   value: string;
   selectedImageUri?: string;
+  activeMode?: CueToolMode | null;
   loading: boolean;
   onChangeText: (value: string) => void;
   onSubmit: () => void;
   onPressAttachment: () => void;
   onPressVoice: () => void;
   onRemoveImage: () => void;
+  onClearMode: () => void;
   onSelectTool: (tool: ComposerToolId) => void;
+};
+
+const modeLabels: Record<CueToolMode, string> = {
+  chat_rizz: 'Chat & Rizz',
+  summarize: 'Summarize',
+  screen_qa: 'Screen Q&A',
+  live_playground: 'Live Playground',
 };
 
 export function ChatComposer({
   value,
   selectedImageUri,
+  activeMode,
   loading,
   onChangeText,
   onSubmit,
   onPressAttachment,
   onPressVoice,
   onRemoveImage,
+  onClearMode,
   onSelectTool,
 }: ChatComposerProps) {
   const { theme } = useCueTheme();
@@ -99,9 +112,22 @@ export function ChatComposer({
           styles.capsule,
           {
             backgroundColor: theme.surfacePill,
-            borderColor: theme.borderSubtle,
+            borderColor: theme.borderHairline,
           },
         ]}>
+        {activeMode ? (
+          <View style={[styles.modeBadge, { backgroundColor: theme.ai.softTint }]}>
+            <Text style={[styles.modeBadgeText, { color: theme.accentPrimary }]}>
+              {modeLabels[activeMode]}
+            </Text>
+            <SpringButton
+              accessibilityLabel={`Remove ${modeLabels[activeMode]} mode`}
+              onPress={onClearMode}
+              style={styles.modeClearButton}>
+              <CueCustomIcon name="close" size={13} color={theme.accentPrimary} />
+            </SpringButton>
+          </View>
+        ) : null}
         {selectedImageUri ? (
           <View style={styles.attachmentPreview}>
             <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
@@ -117,7 +143,7 @@ export function ChatComposer({
           <TextInput
             accessibilityLabel="Ask Cue anything"
             placeholder="Ask me anytime..."
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={theme.textPlaceholder}
             value={value}
             multiline
             scrollEnabled={false}
@@ -156,11 +182,7 @@ export function ChatComposer({
               style={[
                 styles.trailingButton,
                 {
-                  backgroundColor: hasDraft
-                    ? theme.accentPrimary
-                    : theme.mode === 'dark'
-                      ? tokens.colors.dark.primaryText
-                      : tokens.colors.light.primaryText,
+                  backgroundColor: theme.contrastButtonBg,
                 },
                 hasDraft && loading ? styles.disabled : null,
               ]}>
@@ -168,16 +190,14 @@ export function ChatComposer({
                 <CueCustomIcon
                   name="arrow-up"
                   size={20}
-                  color={tokens.colors.dark.primaryText}
+                  color={theme.contrastButtonIcon}
                   strokeWidth={2.2}
                 />
               ) : (
                 <CueCustomIcon
                   name="voice-wave"
                   size={19}
-                  color={theme.mode === 'dark'
-                    ? tokens.colors.dark.canvas
-                    : tokens.colors.light.primaryText}
+                  color={theme.contrastButtonIcon}
                   strokeWidth={2}
                 />
               )}
@@ -226,6 +246,28 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 5 },
     elevation: 4,
+  },
+  modeBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: tokens.radius.pill,
+    marginLeft: 5,
+    marginTop: 4,
+    marginBottom: 2,
+    paddingLeft: 9,
+    paddingRight: 4,
+    minHeight: 25,
+    gap: 5,
+  },
+  modeBadgeText: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
+  },
+  modeClearButton: {
+    width: 21,
+    height: 21,
+    borderRadius: tokens.radius.pill,
   },
   attachmentPreview: {
     alignSelf: 'flex-start',

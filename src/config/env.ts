@@ -1,5 +1,7 @@
 export type CueAIProvider = 'groq' | 'openrouter' | 'openai' | 'mistral' | 'together' | 'custom';
 
+export const Adjacent = process.env.EXPO_PUBLIC_ADJACENT?.trim() ?? '';
+
 const publicEnv = {
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? '',

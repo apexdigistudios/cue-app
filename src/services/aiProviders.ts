@@ -15,12 +15,37 @@ export type AIChatMessage = {
   content: string;
 };
 
+export type AIProviderToolCall = {
+  id?: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+};
+
+export type OpenAICompatibleTool = {
+  type: 'function';
+  function: {
+    name: string;
+    description: string;
+    parameters: {
+      type: 'object';
+      properties: Record<string, unknown>;
+      required?: string[];
+      additionalProperties?: boolean;
+    };
+  };
+};
+
 export type OpenAICompatibleChatPayload = {
   messages: AIChatMessage[];
   imageBase64?: string;
   model: string;
   temperature?: number;
   max_tokens?: number;
+  tools?: OpenAICompatibleTool[];
+  tool_choice?: 'auto';
 };
 
 export const aiProviderRegistry: Record<Exclude<CueAIProvider, 'custom'>, AIProviderConfig> = {
@@ -107,10 +132,31 @@ function errorMessage(body: unknown) {
   return '';
 }
 
+function parseToolCalls(value: unknown): AIProviderToolCall[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (!isRecord(item) || !isRecord(item.function)) {
+      throw new CueServiceError('request_failed', 'The AI provider returned an invalid tool call.');
+    }
+    const fn = item.function;
+    if (typeof fn.name !== 'string' || typeof fn.arguments !== 'string') {
+      throw new CueServiceError('request_failed', 'The AI provider returned an invalid tool call.');
+    }
+    return {
+      ...(typeof item.id === 'string' ? { id: item.id } : {}),
+      type: 'function',
+      function: {
+        name: fn.name,
+        arguments: fn.arguments,
+      },
+    };
+  });
+}
+
 export async function callOpenAICompatibleChat(
   config: AIProviderConfig,
   payload: OpenAICompatibleChatPayload,
-): Promise<{ content: string; completionTokens?: number }> {
+): Promise<{ content: string; toolCalls?: AIProviderToolCall[]; completionTokens?: number }> {
   if (!config.apiKey) {
     throw new CueServiceError(
       'provider_not_configured',
@@ -148,6 +194,8 @@ export async function callOpenAICompatibleChat(
         messages,
         ...(payload.temperature !== undefined ? { temperature: payload.temperature } : {}),
         ...(payload.max_tokens !== undefined ? { max_tokens: payload.max_tokens } : {}),
+        ...(payload.tools ? { tools: payload.tools } : {}),
+        ...(payload.tool_choice ? { tool_choice: payload.tool_choice } : {}),
       }),
     });
   } catch (error) {
@@ -194,13 +242,15 @@ export async function callOpenAICompatibleChat(
   const firstChoice = Array.isArray(choices) ? choices[0] : undefined;
   const message = isRecord(firstChoice) ? firstChoice.message : undefined;
   const content = isRecord(message) ? messageContent(message.content) : '';
-  if (!content) {
+  const toolCalls = isRecord(message) ? parseToolCalls(message.tool_calls) : [];
+  if (!content && toolCalls.length === 0) {
     throw new CueServiceError('request_failed', `${config.name} returned no response text.`);
   }
 
   const usage = body.usage;
   return {
     content,
+    ...(toolCalls.length > 0 ? { toolCalls } : {}),
     ...(isRecord(usage) && typeof usage.completion_tokens === 'number'
       ? { completionTokens: usage.completion_tokens }
       : {}),

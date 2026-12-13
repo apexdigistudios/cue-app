@@ -26,6 +26,7 @@ import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { sendCueRequest } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 type CueFloatingBubbleProps = {
@@ -292,7 +293,7 @@ export function CueFloatingBubble({
                 }}
                 onSubmitEditing={() => void submitPrompt()}
                 placeholder="Ask about this screen..."
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor={theme.textPlaceholder}
                 returnKeyType="send"
                 style={[
                   styles.promptInput,
@@ -398,7 +399,7 @@ const styles = StyleSheet.create({
     top: 0,
     overflow: 'hidden',
     borderWidth: 1,
-    shadowColor: '#000000',
+    shadowColor: tokens.colors.effects.shadow,
     shadowOpacity: 0.2,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 10 },

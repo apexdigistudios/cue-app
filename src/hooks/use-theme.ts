@@ -3,10 +3,15 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { Colors } from '@/constants/theme';
 import { useCueTheme } from '@/theme/ThemeProvider';
 
 export function useTheme() {
-  const { themeId } = useCueTheme();
-  return Colors[themeId];
+  const { theme } = useCueTheme();
+  return {
+    text: theme.textPrimary,
+    background: theme.background,
+    backgroundElement: theme.surfaceElevated,
+    backgroundSelected: theme.surfacePill,
+    textSecondary: theme.textSecondary,
+  };
 }

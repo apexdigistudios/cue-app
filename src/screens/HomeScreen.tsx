@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -31,6 +32,10 @@ import { type CueFeatureId } from '@/features';
 import {
   deleteCueConversation,
   sendCueRequest,
+  type CueClientToolCall,
+  type CueMode,
+  type CueResponse,
+  type CueToolMode,
   type CueHistoryItem,
 } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
@@ -56,8 +61,18 @@ function createMessageId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function responseText(response: CueResponse) {
+  if (response.mode === 'summarize') {
+    return `TL;DR: ${response.tldr}\n\n${response.bullets.map((bullet) => `• ${bullet}`).join('\n')}`;
+  }
+  if (response.mode === 'chat_rizz') {
+    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n${response.tip}`;
+  }
+  return response.answer;
+}
+
 export default function HomeScreen() {
-  const { theme } = useCueTheme();
+  const { theme, themeId, toggleTheme } = useCueTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -69,6 +84,7 @@ export default function HomeScreen() {
   const [conversationId, setConversationId] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [attachmentSheetVisible, setAttachmentSheetVisible] = useState(false);
+  const [activeMode, setActiveMode] = useState<CueToolMode | null>(null);
   const hasConversation = messages.length > 0;
   const hasPrompt = prompt.trim().length > 0;
   const showHero = !hasConversation && !hasPrompt && !selectedImage;
@@ -101,15 +117,13 @@ export default function HomeScreen() {
 
   const selectTool = (tool: ComposerToolId) => {
     if (tool === 'chat-rizz') {
-      router.push('/chat-helper');
-    } else if (tool === 'screen-qa' || tool === 'scene-id') {
-      if (tool === 'scene-id') {
-        router.push({ pathname: '/coming-soon', params: { feature: 'video-scene' } });
-      } else {
-        router.push('/playground');
-      }
+      setActiveMode('chat_rizz');
+    } else if (tool === 'screen-qa') {
+      setActiveMode('screen_qa');
     } else if (tool === 'summarize') {
-      router.push('/summarizer');
+      setActiveMode('summarize');
+    } else if (tool === 'scene-id') {
+      router.push({ pathname: '/coming-soon', params: { feature: 'video-scene' } });
     } else {
       router.push({
         pathname: '/coming-soon',
@@ -131,6 +145,14 @@ export default function HomeScreen() {
     }
   };
 
+  const executeToolCall = (toolCall: CueClientToolCall) => {
+    if (toolCall.name === 'capture_or_pick_screen' || toolCall.name === 'open_attachment_sheet') {
+      setAttachmentSheetVisible(true);
+      return;
+    }
+    setActiveMode(toolCall.arguments.mode);
+  };
+
   const sendPrompt = async () => {
     const userPrompt = prompt.trim();
     const image = selectedImage;
@@ -141,6 +163,13 @@ export default function HomeScreen() {
     }
     const submittedPrompt =
       userPrompt || 'Describe this image and note the most important visible details.';
+    const requestMode: CueMode = image
+      ? /\b(summarize|summary|summarise|tl;dr|key takeaways)\b/i.test(submittedPrompt)
+        ? 'summarize'
+        : 'screen_qa'
+      : activeMode === 'live_playground'
+        ? 'screen_qa'
+        : activeMode ?? 'assistant';
 
     const history: CueHistoryItem[] = messages.map(({ role, content }) => ({ role, content }));
     const userMessage: ChatMessage = {
@@ -160,20 +189,18 @@ export default function HomeScreen() {
 
     try {
       const result = await sendCueRequest({
-        mode: image ? 'screen_qa' : 'assistant',
+        mode: requestMode,
         userPrompt: submittedPrompt,
         ...(image ? { imageBase64: image.base64 } : {}),
         conversationId,
         history,
       });
       if (requestSequence.current !== requestId) return;
-      if (result.response.mode !== 'assistant' && result.response.mode !== 'screen_qa') {
-        throw new Error('Cue returned an unexpected response type.');
-      }
+      result.toolCalls.forEach(executeToolCall);
       const assistantMessage: ChatMessage = {
         id: createMessageId(),
         role: 'assistant',
-        content: result.response.answer,
+        content: responseText(result.response),
         thinkingDurationSeconds: Math.round((Date.now() - startedAt) / 1000),
         createdAt: new Date(),
       };
@@ -203,6 +230,7 @@ export default function HomeScreen() {
     setMessages([]);
     setPrompt('');
     setSelectedImage(undefined);
+    setActiveMode(null);
     setAttachmentSheetVisible(false);
     setConversationId(undefined);
     setLoading(false);
@@ -235,6 +263,24 @@ export default function HomeScreen() {
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
             <View style={styles.topIconInner}>
               <CueCustomIcon name="new-chat" size={19} color={theme.textPrimary} />
+            </View>
+          </PressableCard>
+          <PressableCard
+            accessibilityRole="button"
+            accessibilityLabel={`Switch to ${theme.mode === 'dark' ? 'light' : 'dark'} appearance`}
+            accessibilityHint={themeId === 'system' ? 'System appearance is currently active' : undefined}
+            onPress={() => {
+              void toggleTheme().catch((error: unknown) => {
+                setNotice(error instanceof Error ? error.message : 'Could not change appearance.');
+              });
+            }}
+            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
+            <View style={styles.topIconInner}>
+              <Ionicons
+                name={theme.mode === 'dark' ? 'sunny-outline' : 'moon-outline'}
+                size={19}
+                color={theme.textPrimary}
+              />
             </View>
           </PressableCard>
           <PressableCard
@@ -340,6 +386,8 @@ export default function HomeScreen() {
               value={prompt}
               selectedImageUri={selectedImage?.uri}
               loading={loading}
+              activeMode={activeMode}
+              onClearMode={() => setActiveMode(null)}
               onChangeText={(value) => {
                 setPrompt(value);
                 setNotice('');

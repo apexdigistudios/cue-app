@@ -22,6 +22,7 @@ import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { sendCueRequest, type CueResponse } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 export type CueContext = 'chat' | 'movie' | 'reading' | 'image' | 'general';
@@ -107,8 +108,9 @@ export default function CueBottomModal({
     setLoading(true);
     try {
       const isChat = context === 'chat';
+      const summarizeScreen = /\b(summarize|summary|summarise|tl;dr|key takeaways)\b/i.test(question);
       const result = await sendCueRequest({
-        mode: isChat ? 'chat_rizz' : 'screen_qa',
+        mode: isChat ? 'chat_rizz' : summarizeScreen ? 'summarize' : 'screen_qa',
         userPrompt: question,
         screenText,
         ...(isChat ? { tone: 'smooth_rizz' as const } : {}),
@@ -194,7 +196,7 @@ export default function CueBottomModal({
             <TextInput
               accessibilityLabel="Ask Cue about this screen"
               placeholder="Ask me anything..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor={theme.textPlaceholder}
               value={prompt}
               onChangeText={(value) => {
                 setPrompt(value);
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowColor: '#000000',
+    shadowColor: tokens.colors.effects.shadow,
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.14,
     shadowRadius: 22,

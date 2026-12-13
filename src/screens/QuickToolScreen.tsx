@@ -24,6 +24,7 @@ import {
 } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 type QuickToolScreenProps = {
@@ -135,7 +136,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
             placeholder={
               isChat ? 'Paste the message or describe the situation…' : 'Paste an article or excerpt…'
             }
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={theme.textPlaceholder}
             value={input}
             onChangeText={(value) => {
               setInput(value);
@@ -172,7 +173,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
                     <Text
                       style={[
                         styles.toneText,
-                        { color: selected ? '#FFFFFF' : theme.textSecondary },
+                        { color: selected ? tokens.ai.onAccent : theme.textSecondary },
                       ]}>
                       {item.label}
                     </Text>
@@ -192,9 +193,9 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
               end={{ x: 1, y: 1 }}
               style={styles.runGradient}>
               {loading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={tokens.ai.onAccent} />
               ) : (
-                <Ionicons name="sparkles-outline" size={16} color="#FFFFFF" />
+                <Ionicons name="sparkles-outline" size={16} color={tokens.ai.onAccent} />
               )}
               <Text style={styles.runText}>
                 {loading ? 'Cue is thinking…' : isChat ? 'Generate reply ideas' : 'Summarize with Cue'}
@@ -395,7 +396,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
   },
   runText: {
-    color: '#FFFFFF',
+    color: tokens.ai.onAccent,
     fontFamily: typography.bodyBold,
     fontSize: 13,
   },

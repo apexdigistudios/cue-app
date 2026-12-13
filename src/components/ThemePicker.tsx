@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { PressableCard } from '@/components/PressableCard';
 import { themes, themeIds, type ThemeId } from '@/theme/colors';
@@ -12,20 +12,28 @@ type ThemePickerProps = {
 };
 
 export function ThemePicker({ selectedTheme, onSelect, compact = false }: ThemePickerProps) {
+  const systemColorScheme = useColorScheme();
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.list}>
       {themeIds.map((themeId) => {
-        const palette = themes[themeId];
+        const palette = themes[
+          themeId === 'system'
+            ? systemColorScheme === 'light'
+              ? 'light'
+              : 'dark'
+            : themeId
+        ];
+        const label = themeId === 'system' ? 'System' : palette.name;
         const selected = selectedTheme === themeId;
         return (
           <PressableCard
             key={themeId}
             accessibilityRole="button"
             accessibilityState={{ selected }}
-            accessibilityLabel={`Choose ${palette.name} theme`}
+            accessibilityLabel={`Choose ${label} theme`}
             onPress={() => onSelect(themeId)}
             style={styles.cardOuter}>
             <View
@@ -53,11 +61,15 @@ export function ThemePicker({ selectedTheme, onSelect, compact = false }: ThemeP
                   compact && styles.compactName,
                   { color: palette.textPrimary },
                 ]}>
-                {palette.name}
+                {label}
               </Text>
               {!compact && (
                 <Text style={[styles.mode, { color: palette.textSecondary }]}>
-                  {palette.mode === 'dark' ? 'OLED DARK' : 'PURE WHITE'}
+                  {themeId === 'system'
+                    ? 'FOLLOW SYSTEM'
+                    : palette.mode === 'dark'
+                      ? 'OLED DARK'
+                      : 'PURE WHITE'}
                 </Text>
               )}
               {selected && (

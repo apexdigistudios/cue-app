@@ -139,10 +139,10 @@ export default function ExploreScreen() {
             </View>
             <View style={styles.themeSwitch}>
               <Text style={[styles.themeMode, { color: theme.textSecondary }]}>
-                {themeId === 'dark' ? 'Dark' : 'Light'}
+                {themeId === 'system' ? 'System' : theme.mode === 'dark' ? 'Dark' : 'Light'}
               </Text>
               <Switch
-                value={themeId === 'dark'}
+                value={theme.mode === 'dark'}
                 onValueChange={(dark) => changeTheme(dark ? 'dark' : 'light')}
                 trackColor={{ false: theme.surfacePressed, true: theme.textPrimary }}
                 thumbColor={
@@ -152,6 +152,19 @@ export default function ExploreScreen() {
                 }
                 accessibilityLabel="Toggle dark or light appearance"
               />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: themeId === 'system' }}
+                onPress={() => changeTheme('system')}
+                style={styles.systemThemeButton}>
+                <Text
+                  style={[
+                    styles.systemThemeText,
+                    { color: themeId === 'system' ? theme.accentPrimary : theme.textSecondary },
+                  ]}>
+                  Use system
+                </Text>
+              </Pressable>
             </View>
           </View>
           {themeError ? (
@@ -324,6 +337,14 @@ const styles = StyleSheet.create({
     fontFamily: tokens.typography.fontFamily.mono,
     fontSize: tokens.typography.size.caption,
     marginBottom: 1,
+  },
+  systemThemeButton: {
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+  },
+  systemThemeText: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
   },
   error: {
     fontFamily: tokens.typography.fontFamily.body,

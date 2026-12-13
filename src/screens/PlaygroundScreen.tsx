@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import CueBottomModal from '@/components/CueBottomModal';
 import { CueEdgeOrb } from '@/components/CueEdgeOrb';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -82,7 +83,7 @@ function ChatMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] })
         style={[
           styles.message,
           styles.outgoing,
-          { backgroundColor: theme.mode === 'dark' ? '#2C2C2E' : '#E5E5EA' },
+          { backgroundColor: theme.surfacePressed },
         ]}>
         <Text style={[styles.messageText, { color: theme.textPrimary }]}>
           I might have mentioned that...
@@ -104,7 +105,7 @@ function MovieMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] }
   return (
     <View style={styles.movieMock}>
       <LinearGradient
-        colors={['#090909', '#333333', '#777777', '#BDBDBD']}
+        colors={tokens.colors.effects.sceneGradient}
         locations={[0, 0.42, 0.78, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -114,7 +115,7 @@ function MovieMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] }
         <View style={[styles.mountain, styles.mountainNear]} />
         <View style={styles.movieCaption}>
           <View style={styles.playCircle}>
-            <Ionicons name="play" size={16} color="#FFFFFF" />
+            <Ionicons name="play" size={16} color={tokens.ai.onAccent} />
           </View>
           <Text style={styles.movieCaptionText}>A QUIET MOMENT BEFORE THE STORM</Text>
         </View>
@@ -438,7 +439,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderCurve: 'continuous',
     padding: 13,
-    shadowColor: '#65758B',
+    shadowColor: tokens.colors.effects.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 16,
     elevation: 3,
@@ -530,8 +531,8 @@ const styles = StyleSheet.create({
     width: 47,
     height: 47,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.82)',
-    shadowColor: '#FFFFFF',
+    backgroundColor: tokens.colors.effects.sceneMoon,
+    shadowColor: tokens.ai.onAccent,
     shadowOpacity: 0.7,
     shadowRadius: 28,
   },
@@ -545,13 +546,13 @@ const styles = StyleSheet.create({
   },
   mountainFar: {
     left: '-18%',
-    backgroundColor: 'rgba(36,36,36,0.82)',
+    backgroundColor: tokens.colors.effects.sceneFarMountain,
     transform: [{ rotate: '-8deg' }],
   },
   mountainNear: {
     right: '-21%',
     height: '32%',
-    backgroundColor: 'rgba(9,9,9,0.92)',
+    backgroundColor: tokens.colors.effects.sceneNearMountain,
     transform: [{ rotate: '7deg' }],
   },
   movieCaption: {
@@ -564,12 +565,12 @@ const styles = StyleSheet.create({
     width: 39,
     height: 39,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: tokens.colors.effects.scenePlaySurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   movieCaptionText: {
-    color: 'rgba(255,255,255,0.82)',
+    color: tokens.colors.effects.sceneCaption,
     fontFamily: typography.mono,
     fontSize: 7,
     letterSpacing: 0.5,

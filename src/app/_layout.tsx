@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CueThemeProvider, useCueTheme } from '@/theme/ThemeProvider';
+import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 void SplashScreen.preventAutoHideAsync();
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,
-    backgroundColor: '#000000',
+    backgroundColor: tokens.colors.dark.canvas,
   },
   errorTitle: {
     fontFamily: typography.displayMedium,

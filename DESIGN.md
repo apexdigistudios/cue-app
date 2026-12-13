@@ -12,12 +12,16 @@ Expo Web, iOS, and Android.
 | Elevated sheet/card | `#161618` | `#F2F2F7` |
 | Secondary pill | `#1C1C1E` | `#E5E5EA` |
 | Pressed | `#2C2C2E` | `#D1D1D6` |
-| Hairline border | `rgba(255,255,255,0.10)` | `rgba(0,0,0,0.08)` |
+| Hairline border | `rgba(255,255,255,0.10)` | `rgba(0,0,0,0.09)` |
 | Primary text | `#FFFFFF` | `#000000` |
 | Secondary text | `#8E8E93` | `#6E6E73` |
 
 Dark mode is the default. Keep surfaces monochrome and use contrast, spacing, and
 type hierarchy instead of decorative color.
+
+The appearance preference may be Dark, Light, or System. System follows the
+device appearance; the in-app appearance control toggles directly between Dark
+and Light for quick previewing.
 
 ## Cue AI accents
 

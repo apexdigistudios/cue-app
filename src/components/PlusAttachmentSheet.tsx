@@ -192,7 +192,7 @@ export function PlusAttachmentSheet({
                 paddingBottom: Math.max(insets.bottom, 14),
               },
             ]}>
-          <View style={styles.grabber} />
+          <View style={[styles.grabber, { backgroundColor: theme.textSecondary }]} />
           <View style={styles.header}>
             <Text style={[styles.heading, { color: theme.textPrimary }]}>Cue</Text>
             <Pressable
@@ -251,7 +251,7 @@ export function PlusAttachmentSheet({
                           <CueCustomIcon
                             name="check"
                             size={11}
-                            color={tokens.colors.dark.primaryText}
+                            color={tokens.ai.onAccent}
                           />
                         </View>
                       ) : null}
@@ -340,7 +340,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 5,
     borderRadius: 3,
-    backgroundColor: tokens.colors.dark.secondaryText,
     opacity: 0.65,
     marginBottom: 13,
   },

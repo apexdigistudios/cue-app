@@ -8,8 +8,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useColorScheme } from 'react-native';
 
-import { themes, themeIds, type CuePalette, type ThemeId } from '@/theme/colors';
+import {
+  themes,
+  themeIds,
+  type CuePalette,
+  type ResolvedThemeId,
+  type ThemeId,
+} from '@/theme/colors';
 
 const THEME_STORAGE_KEY = '@cue/theme';
 const ONBOARDING_STORAGE_KEY = '@cue/onboarding-complete';
@@ -18,11 +25,13 @@ const EDGE_ORB_STORAGE_KEY = '@cue/edge-orb-enabled';
 type ThemeContextValue = {
   themeId: ThemeId;
   theme: CuePalette;
+  isDark: boolean;
   hydrated: boolean;
   onboardingComplete: boolean;
   edgeOrbEnabled: boolean;
   storageError: string | null;
   selectTheme: (themeId: ThemeId) => Promise<void>;
+  toggleTheme: () => Promise<void>;
   completeOnboarding: () => Promise<void>;
   replayOnboarding: () => Promise<void>;
   setEdgeOrbEnabled: (enabled: boolean) => Promise<void>;
@@ -36,6 +45,7 @@ function errorMessage(error: unknown) {
 }
 
 export function CueThemeProvider({ children }: { children: ReactNode }) {
+  const systemColorScheme = useColorScheme();
   const [themeId, setThemeId] = useState<ThemeId>('dark');
   const [onboardingComplete, setOnboardingComplete] = useState(false);
   const [edgeOrbEnabled, setEdgeOrbEnabledState] = useState(true);
@@ -81,6 +91,18 @@ export function CueThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const resolvedThemeId: ResolvedThemeId =
+    themeId === 'system'
+      ? systemColorScheme === 'light'
+        ? 'light'
+        : 'dark'
+      : themeId;
+  const theme = themes[resolvedThemeId];
+  const toggleTheme = useCallback(
+    () => selectTheme(theme.mode === 'dark' ? 'light' : 'dark'),
+    [selectTheme, theme.mode],
+  );
+
   const completeOnboarding = useCallback(async () => {
     try {
       await AsyncStorage.setItem(ONBOARDING_STORAGE_KEY, 'true');
@@ -116,12 +138,14 @@ export function CueThemeProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       themeId,
-      theme: themes[themeId],
+      theme,
+      isDark: theme.mode === 'dark',
       hydrated,
       onboardingComplete,
       edgeOrbEnabled,
       storageError,
       selectTheme,
+      toggleTheme,
       completeOnboarding,
       replayOnboarding,
       setEdgeOrbEnabled,
@@ -129,11 +153,13 @@ export function CueThemeProvider({ children }: { children: ReactNode }) {
     }),
     [
       themeId,
+      theme,
       hydrated,
       onboardingComplete,
       edgeOrbEnabled,
       storageError,
       selectTheme,
+      toggleTheme,
       completeOnboarding,
       replayOnboarding,
       setEdgeOrbEnabled,

@@ -1,10 +1,15 @@
 import { tokens } from '@/theme/tokens';
 
-export type ThemeId = 'light' | 'dark';
+export type ResolvedThemeId = 'light' | 'dark';
+export type ThemeId = ResolvedThemeId | 'system';
 
 export type CuePalette = {
   name: string;
-  mode: 'light' | 'dark';
+  mode: ResolvedThemeId;
+  bgCanvas: string;
+  bgElevated: string;
+  bgSecondary: string;
+  bgPressed: string;
   background: string;
   surface: string;
   surfaceElevated: string;
@@ -12,6 +17,11 @@ export type CuePalette = {
   surfacePressed: string;
   textPrimary: string;
   textSecondary: string;
+  textPlaceholder: string;
+  borderHairline: string;
+  contrastButtonBg: string;
+  contrastButtonIcon: string;
+  ai: typeof tokens.ai;
   accentPrimary: string;
   accentSecondary: string;
   ringGlow: string;
@@ -22,10 +32,14 @@ export type CuePalette = {
   warning: string;
 };
 
-export const themes: Record<ThemeId, CuePalette> = {
+export const themes: Record<ResolvedThemeId, CuePalette> = {
   light: {
     name: 'Pure White',
     mode: 'light',
+    bgCanvas: tokens.colors.light.canvas,
+    bgElevated: tokens.colors.light.elevated,
+    bgSecondary: tokens.colors.light.pill,
+    bgPressed: tokens.colors.light.pressed,
     background: tokens.colors.light.canvas,
     surface: tokens.colors.light.elevated,
     surfaceElevated: tokens.colors.light.elevated,
@@ -33,6 +47,11 @@ export const themes: Record<ThemeId, CuePalette> = {
     surfacePressed: tokens.colors.light.pressed,
     textPrimary: tokens.colors.light.primaryText,
     textSecondary: tokens.colors.light.secondaryText,
+    textPlaceholder: tokens.colors.light.placeholderText,
+    borderHairline: tokens.colors.light.hairline,
+    contrastButtonBg: tokens.colors.light.contrastButtonBg,
+    contrastButtonIcon: tokens.colors.light.contrastButtonIcon,
+    ai: tokens.ai,
     accentPrimary: tokens.ai.sapphireCore,
     accentSecondary: tokens.ai.skyRefraction,
     ringGlow: tokens.ai.sapphireCore,
@@ -45,6 +64,10 @@ export const themes: Record<ThemeId, CuePalette> = {
   dark: {
     name: 'OLED Black',
     mode: 'dark',
+    bgCanvas: tokens.colors.dark.canvas,
+    bgElevated: tokens.colors.dark.elevated,
+    bgSecondary: tokens.colors.dark.pill,
+    bgPressed: tokens.colors.dark.pressed,
     background: tokens.colors.dark.canvas,
     surface: tokens.colors.dark.elevated,
     surfaceElevated: tokens.colors.dark.elevated,
@@ -52,6 +75,11 @@ export const themes: Record<ThemeId, CuePalette> = {
     surfacePressed: tokens.colors.dark.pressed,
     textPrimary: tokens.colors.dark.primaryText,
     textSecondary: tokens.colors.dark.secondaryText,
+    textPlaceholder: tokens.colors.dark.placeholderText,
+    borderHairline: tokens.colors.dark.hairline,
+    contrastButtonBg: tokens.colors.dark.contrastButtonBg,
+    contrastButtonIcon: tokens.colors.dark.contrastButtonIcon,
+    ai: tokens.ai,
     accentPrimary: tokens.ai.sapphireCore,
     accentSecondary: tokens.ai.skyRefraction,
     ringGlow: tokens.ai.sapphireCore,
@@ -63,4 +91,4 @@ export const themes: Record<ThemeId, CuePalette> = {
   },
 };
 
-export const themeIds: ThemeId[] = ['light', 'dark'];
+export const themeIds: ThemeId[] = ['dark', 'light', 'system'];

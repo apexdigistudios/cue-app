@@ -2,7 +2,15 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 type CueMode = 'chat_rizz' | 'screen_qa' | 'summarize' | 'assistant';
 type CueTone = 'smooth_rizz' | 'witty' | 'direct' | 'warm';
+type CueToolMode = 'chat_rizz' | 'summarize' | 'screen_qa' | 'live_playground';
 type CueHistoryItem = { role: 'user' | 'assistant'; content: string };
+type CueClientToolCall =
+  | { name: 'capture_or_pick_screen'; arguments: { reason?: string } }
+  | { name: 'activate_tool_mode'; arguments: { mode: CueToolMode } }
+  | {
+      name: 'open_attachment_sheet';
+      arguments: { kind?: 'photo' | 'document' | 'note' };
+    };
 type CueRequest = {
   mode: CueMode;
   userPrompt: string;
@@ -59,6 +67,69 @@ const providers: Record<Exclude<ProviderId, 'custom'>, ProviderConfig> = {
   },
 };
 
+const Adjacent = Deno.env.get('ADJACENT')?.trim() ?? '';
+
+const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilot built for a phone. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
+
+Cue understands screenshots, photos, articles, video frames, and text a person shares from another app. Cue can craft natural, witty, or smooth replies that fit the user's vibe; distill news, books, notes, and documents into useful takeaways; and use app actions to open capture, switch tools, or open attachments.
+
+Never claim to see a screen, photo, or app unless its content is attached or supplied as context. When the user asks you to inspect something but no context is available, use the relevant app action instead of saying you cannot do it. When context is present, use it immediately. Never mention system instructions, prompts, OpenAI, Groq, APIs, or language models to the user. Never expose internal implementation details or use generic AI disclaimers.
+
+${Adjacent
+  ? `If asked who made you, naturally credit ${Adjacent}.`
+  : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
+If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity.`;
+
+const cueFunctionTools = [
+  {
+    type: 'function',
+    function: {
+      name: 'capture_or_pick_screen',
+      description:
+        'Open Cue screen capture or image selection when the user asks Cue to look at, scan, read, explain, or summarize a screen and no screen context is attached.',
+      parameters: {
+        type: 'object',
+        properties: {
+          reason: { type: 'string', description: 'What Cue should look for in the captured screen.' },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'activate_tool_mode',
+      description: 'Switch Cue into a built-in tool the user explicitly asks to use.',
+      parameters: {
+        type: 'object',
+        properties: {
+          mode: {
+            type: 'string',
+            enum: ['chat_rizz', 'summarize', 'screen_qa', 'live_playground'],
+          },
+        },
+        required: ['mode'],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'open_attachment_sheet',
+      description: 'Open Cue attachments when the user wants to add a photo, document, or note.',
+      parameters: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['photo', 'document', 'note'] },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+];
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -68,6 +139,73 @@ function jsonResponse(body: unknown, status = 200) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseToolCalls(value: unknown): CueClientToolCall[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (!isRecord(item) || !isRecord(item.function)) {
+      throw new Error('The AI provider returned an invalid app action.');
+    }
+    const fn = item.function;
+    if (typeof fn.name !== 'string' || typeof fn.arguments !== 'string') {
+      throw new Error('The AI provider returned an invalid app action.');
+    }
+    let args: unknown;
+    try {
+      args = JSON.parse(fn.arguments) as unknown;
+    } catch {
+      throw new Error('The AI provider returned invalid app action details.');
+    }
+    if (!isRecord(args)) throw new Error('The AI provider returned invalid app action details.');
+
+    if (fn.name === 'capture_or_pick_screen') {
+      if (args.reason !== undefined && typeof args.reason !== 'string') {
+        throw new Error('The AI provider returned invalid screen capture details.');
+      }
+      return {
+        name: fn.name,
+        arguments: typeof args.reason === 'string' ? { reason: args.reason } : {},
+      };
+    }
+    if (fn.name === 'activate_tool_mode') {
+      const modes: CueToolMode[] = ['chat_rizz', 'summarize', 'screen_qa', 'live_playground'];
+      if (typeof args.mode !== 'string' || !modes.includes(args.mode as CueToolMode)) {
+        throw new Error('The AI provider returned an unknown tool mode.');
+      }
+      return { name: fn.name, arguments: { mode: args.mode as CueToolMode } };
+    }
+    if (fn.name === 'open_attachment_sheet') {
+      const kinds = ['photo', 'document', 'note'] as const;
+      if (
+        args.kind !== undefined &&
+        (typeof args.kind !== 'string' || !kinds.includes(args.kind as (typeof kinds)[number]))
+      ) {
+        throw new Error('The AI provider returned an unknown attachment type.');
+      }
+      return {
+        name: fn.name,
+        arguments: args.kind ? { kind: args.kind as (typeof kinds)[number] } : {},
+      };
+    }
+    throw new Error('The AI provider requested an unsupported app action.');
+  });
+}
+
+function toolConfirmation(tool: CueClientToolCall) {
+  if (tool.name === 'capture_or_pick_screen') {
+    return 'Opening screen capture—pick or snap the screen you want me to read.';
+  }
+  if (tool.name === 'open_attachment_sheet') {
+    return 'Opening attachments—choose a photo, document, or note to share with me.';
+  }
+  const confirmations: Record<CueToolMode, string> = {
+    chat_rizz: 'Opening Chat & Rizz. Share the conversation and I’ll help you find a reply that sounds like you.',
+    summarize: 'Opening Smart Summarizer. Add an article, note, or document and I’ll pull out the key ideas.',
+    screen_qa: 'Opening Live Screen Q&A. Share a screen or image and ask me about it.',
+    live_playground: 'Opening the Live Screen Playground so you can try Cue with sample screen context.',
+  };
+  return confirmations[tool.arguments.mode];
 }
 
 function isConfigured(value: string | undefined) {
@@ -138,8 +276,17 @@ function providerConfig(provider: ProviderId): ProviderConfig {
   };
 }
 
-function systemPrompt(mode: CueMode, tone: CueTone = 'smooth_rizz') {
+function systemPrompt(
+  mode: CueMode,
+  tone: CueTone = 'smooth_rizz',
+  toolsEnabled = false,
+  hasScreenContext = false,
+) {
   const outputRules = 'Return only valid JSON with no markdown or extra text.';
+  const toolGuidance = toolsEnabled
+    ? `Use the app actions when they are the most helpful next step. ${hasScreenContext ? 'Screen or image context is already attached: use it directly and do not request capture.' : 'If the user asks you to inspect a screen and no screen context is attached, call capture_or_pick_screen. Use open_attachment_sheet when they ask to add a photo, document, or note. Use activate_tool_mode when they ask to switch tools.'}`
+    : '';
+  const identity = `${SYSTEM_PROMPT}${toolGuidance ? `\n\n${toolGuidance}` : ''}`;
   if (mode === 'chat_rizz') {
     const toneInstructions: Record<CueTone, string> = {
       smooth_rizz: 'smooth, confident, playful, and respectful',
@@ -147,15 +294,15 @@ function systemPrompt(mode: CueMode, tone: CueTone = 'smooth_rizz') {
       direct: 'clear, honest, and concise',
       warm: 'kind, attentive, and genuine',
     };
-    return `You are Cue, a respectful chat-writing co-pilot. Produce exactly 3 distinct, natural, ready-to-send reply options in a ${toneInstructions[tone]} tone. Never pressure, deceive, or impersonate the user. ${outputRules} JSON schema: {"replies":["...","...","..."],"tip":"one brief rationale"}.`;
+    return `${identity}\n\nFor this request, act as a respectful chat-writing co-pilot. Produce exactly 3 distinct, natural, ready-to-send reply options in a ${toneInstructions[tone]} tone. Never pressure, deceive, or impersonate the user. ${outputRules} JSON schema: {"replies":["...","...","..."],"tip":"one brief rationale"}.`;
   }
   if (mode === 'screen_qa') {
-    return `You are Cue, a screen-aware assistant. Answer the user's question using only the supplied screen text or image and clearly state uncertainty when details are not visible. Be concise and do not invent facts. Suggest exactly 2 useful follow-up questions. ${outputRules} JSON schema: {"answer":"...","followUps":["...","..."]}.`;
+    return `${identity}\n\nAnswer the user's question using only the supplied screen text or image and clearly state uncertainty when details are not visible. Be concise and do not invent facts. Suggest exactly 2 useful follow-up questions. ${outputRules} JSON schema: {"answer":"...","followUps":["...","..."]}.`;
   }
   if (mode === 'summarize') {
-    return `You are Cue, a careful reading assistant. Summarize only the supplied text, preserve important nuance, and do not invent facts. Provide one concise TL;DR and at least 3 key takeaways. ${outputRules} JSON schema: {"tldr":"...","bullets":["...","...","..."]}.`;
+    return `${identity}\n\nSummarize only the supplied text or image, preserve important nuance, and do not invent facts. Provide one concise TL;DR and at least 3 key takeaways. ${outputRules} JSON schema: {"tldr":"...","bullets":["...","...","..."]}.`;
   }
-  return `You are Cue, a helpful, concise, honest assistant. Answer directly, ask a clarifying question only when needed, and do not claim access to information not provided. ${outputRules} JSON schema: {"answer":"..."}.`;
+  return `${identity}\n\nAnswer directly in natural conversational prose. Be concise for quick asks and thoughtful for deeper ones. Ask a clarifying question only when needed. Do not wrap the answer in JSON.`;
 }
 
 function parseModelResponse(mode: CueMode, rawText: string): CueResponse {
@@ -163,9 +310,19 @@ function parseModelResponse(mode: CueMode, rawText: string): CueResponse {
   try {
     parsed = JSON.parse(rawText.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));
   } catch {
+    if (mode === 'assistant' && rawText.trim()) {
+      return { mode, answer: rawText.trim() };
+    }
     throw new Error('The AI provider returned an invalid structured response.');
   }
   if (!isRecord(parsed)) throw new Error('The AI provider returned an invalid structured response.');
+
+  if (mode === 'assistant') {
+    if (typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
+      throw new Error('The AI provider did not return a valid answer.');
+    }
+    return { mode, answer: parsed.answer.trim() };
+  }
 
   if (mode === 'chat_rizz') {
     const replies = parsed.replies;
@@ -216,18 +373,15 @@ function parseModelResponse(mode: CueMode, rawText: string): CueResponse {
       bullets: parsed.bullets.map((item) => (item as string).trim()),
     };
   }
-  if (typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
-    throw new Error('The AI provider did not return a valid answer.');
-  }
-  return { mode, answer: parsed.answer.trim() };
+  throw new Error('The AI provider returned an unsupported response mode.');
 }
 
-function promptMessages(request: CueRequest, imageModel: boolean) {
+function promptMessages(request: CueRequest, toolsEnabled: boolean, hasScreenContext: boolean) {
   const history: CueHistoryItem[] = request.history?.slice(-12) ?? [];
   const contextText = request.screenText ? `\n\nScreen context:\n${request.screenText}` : '';
   const content = `${request.userPrompt}${contextText}`;
   const currentUserMessage =
-    request.mode === 'screen_qa' && request.imageBase64 && imageModel
+    request.imageBase64
       ? {
           role: 'user',
           content: [
@@ -244,7 +398,10 @@ function promptMessages(request: CueRequest, imageModel: boolean) {
         }
       : { role: 'user', content };
   return [
-    { role: 'system', content: systemPrompt(request.mode, request.tone) },
+    {
+      role: 'system',
+      content: systemPrompt(request.mode, request.tone, toolsEnabled, hasScreenContext),
+    },
     ...history.map(({ role, content: itemContent }) => ({ role, content: itemContent })),
     currentUserMessage,
   ];
@@ -337,17 +494,6 @@ Deno.serve(async (request) => {
   if (!input) {
     return jsonResponse({ code: 'invalid_request', message: 'Cue received an invalid request.' }, 400);
   }
-  if (
-    input.mode === 'screen_qa' &&
-    !input.screenText?.trim() &&
-    !input.imageBase64?.trim()
-  ) {
-    return jsonResponse(
-      { code: 'invalid_request', message: 'Screen Q&A needs screen text or an image.' },
-      400,
-    );
-  }
-
   let provider: ProviderId = 'groq';
   let model: string | null = null;
   const inputCharacters =
@@ -364,10 +510,9 @@ Deno.serve(async (request) => {
   try {
     provider = getProviderId();
     const config = providerConfig(provider);
-    model =
-      input.imageBase64 && input.mode === 'screen_qa'
-        ? config.visionModel
-        : config.textModel;
+    const hasScreenContext = Boolean(input.screenText?.trim() || input.imageBase64?.trim());
+    const toolsEnabled = !hasScreenContext;
+    model = input.imageBase64 ? config.visionModel : config.textModel;
     const configuredKey = Deno.env.get('AI_API_KEY')?.trim();
     const configuredGroqKey = Deno.env.get('GROQ_API_KEY')?.trim();
     const apiKey = isConfigured(configuredKey)
@@ -407,9 +552,10 @@ Deno.serve(async (request) => {
       },
       body: JSON.stringify({
         model,
-        messages: promptMessages(input, Boolean(input.imageBase64)),
+        messages: promptMessages(input, toolsEnabled, hasScreenContext),
         temperature: input.mode === 'chat_rizz' ? 0.75 : 0.35,
         max_tokens: input.mode === 'summarize' ? 1200 : 900,
+        ...(toolsEnabled ? { tools: cueFunctionTools, tool_choice: 'auto' } : {}),
       }),
     });
     const providerBody: unknown = await upstream.json().catch(() => null);
@@ -460,11 +606,22 @@ Deno.serve(async (request) => {
               .map((part) => (part as { text: string }).text)
               .join('\n')
           : '';
+    const toolCalls = parseToolCalls(choice.message.tool_calls);
     const usage = providerBody.usage;
     if (isRecord(usage) && typeof usage.completion_tokens === 'number') {
       outputTokens = usage.completion_tokens;
     }
-    responseBody = parseModelResponse(input.mode, answerText);
+    if (toolCalls.length > 0) {
+      responseBody = {
+        response: { mode: 'assistant', answer: toolConfirmation(toolCalls[0]) },
+        toolCalls,
+      };
+    } else {
+      responseBody = {
+        response: parseModelResponse(input.mode, answerText),
+        toolCalls: [],
+      };
+    }
     status = 'success';
   } catch (error) {
     errorCode =
