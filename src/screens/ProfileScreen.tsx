@@ -22,7 +22,7 @@ import {
   watchAuthSession,
 } from '@/services/authService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
-import { registerDeviceForNotifications } from '@/services/notificationsService';
+import { registerDeviceForPushNotifications } from '@/services/pushService';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { typography } from '@/theme/typography';
 
@@ -68,11 +68,11 @@ export default function ProfileScreen() {
         setSession(null);
         setNotice('You have signed out.');
       } else {
-        const result = await registerDeviceForNotifications();
+        const result = await registerDeviceForPushNotifications();
         setNotice(
-          result.supported
-            ? 'Push notifications are enabled on this device.'
-            : result.message,
+          !result.supported || !result.registered
+            ? result.message
+            : 'Push notifications are enabled on this device.',
         );
       }
     } catch (cause: unknown) {

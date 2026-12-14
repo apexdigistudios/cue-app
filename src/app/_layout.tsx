@@ -2,10 +2,14 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import type { Session } from '@supabase/supabase-js';
 
+import { env } from '@/config/env';
+import { getAuthSession, watchAuthSession } from '@/services/authService.shared';
+import { registerDeviceForPushNotifications } from '@/services/pushService';
 import { CueThemeProvider, useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
@@ -80,6 +84,7 @@ function CueApp() {
 
   return (
     <>
+      <PushRegistrationBridge />
       <StatusBar style={theme.mode === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -92,10 +97,50 @@ function CueApp() {
         <Stack.Screen name="chat-helper" />
         <Stack.Screen name="summarizer" />
         <Stack.Screen name="coming-soon" />
-        <Stack.Screen name="profile" />
+        <Stack.Screen
+          name="profile"
+          options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+        />
       </Stack>
     </>
   );
+}
+
+function PushRegistrationBridge() {
+  useEffect(() => {
+    if (!env.supabaseConfigured || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
+
+    let active = true;
+    let registeredUserId: string | null = null;
+    const handleSession = (session: Session | null) => {
+      if (!session) {
+        registeredUserId = null;
+        return;
+      }
+      if (registeredUserId === session.user.id) return;
+      registeredUserId = session.user.id;
+      void registerDeviceForPushNotifications().catch((error: unknown) => {
+        if (active) {
+          registeredUserId = null;
+          console.error('Could not register Cue push notifications.', error);
+        }
+      });
+    };
+
+    const unsubscribe = watchAuthSession(handleSession);
+    void getAuthSession()
+      .then(handleSession)
+      .catch((error: unknown) => {
+        if (active) console.error('Could not check the Cue push notification session.', error);
+      });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  return null;
 }
 
 const styles = StyleSheet.create({

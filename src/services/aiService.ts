@@ -5,6 +5,7 @@ import {
   callOpenAICompatibleChat,
   getAIProviderConfig,
   type AIChatMessage,
+  type AIProviderAssistantMessage,
   type OpenAICompatibleTool,
 } from '@/services/aiProviders';
 import { CueServiceError, type CueServiceErrorCode } from '@/services/serviceErrors';
@@ -41,6 +42,7 @@ export type CueResponse =
 export type CueAIResult = {
   response: CueResponse;
   toolCalls: CueClientToolCall[];
+  assistantMessage?: AIProviderAssistantMessage;
   conversationId?: string;
   persistenceWarning?: string;
 };
@@ -205,6 +207,44 @@ function parseClientToolCalls(value: unknown): CueClientToolCall[] {
     }
     throw new CueServiceError('request_failed', 'Cue requested an unsupported app action.');
   });
+}
+
+function parseAssistantMessage(value: unknown): AIProviderAssistantMessage | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || value.role !== 'assistant') {
+    throw new CueServiceError('request_failed', 'Cue received an invalid assistant message.');
+  }
+  const content =
+    typeof value.content === 'string' || value.content === null ? value.content : null;
+  const toolCalls = value.tool_calls;
+  if (toolCalls !== undefined && !Array.isArray(toolCalls)) {
+    throw new CueServiceError('request_failed', 'Cue received invalid assistant tool calls.');
+  }
+  const validatedToolCalls = toolCalls?.map((item) => {
+    if (!isRecord(item) || !isRecord(item.function)) {
+      throw new CueServiceError('request_failed', 'Cue received an invalid assistant tool call.');
+    }
+    if (
+      typeof item.function.name !== 'string' ||
+      typeof item.function.arguments !== 'string' ||
+      (item.id !== undefined && typeof item.id !== 'string')
+    ) {
+      throw new CueServiceError('request_failed', 'Cue received an invalid assistant tool call.');
+    }
+    return {
+      ...(typeof item.id === 'string' ? { id: item.id } : {}),
+      type: 'function' as const,
+      function: {
+        name: item.function.name,
+        arguments: item.function.arguments,
+      },
+    };
+  });
+  return {
+    role: 'assistant',
+    content,
+    ...(validatedToolCalls?.length ? { tool_calls: validatedToolCalls } : {}),
+  };
 }
 
 function toolConfirmation(tool: CueClientToolCall) {
@@ -392,7 +432,11 @@ function systemPrompt(
 
 async function sendDirectGroqRequest(
   request: CueRequest,
-): Promise<{ response: CueResponse; toolCalls: CueClientToolCall[] }> {
+): Promise<{
+  response: CueResponse;
+  toolCalls: CueClientToolCall[];
+  assistantMessage?: AIProviderAssistantMessage;
+}> {
   const config = getAIProviderConfig();
   if (env.aiProvider !== 'groq' || !config.apiKey) {
     throw new CueServiceError(
@@ -432,9 +476,14 @@ async function sendDirectGroqRequest(
     return {
       response: { mode: 'assistant', answer: toolConfirmation(toolCalls[0]) },
       toolCalls,
+      ...(result.assistantMessage ? { assistantMessage: result.assistantMessage } : {}),
     };
   }
-  return { response: parseCueResponse(request.mode, result.content), toolCalls: [] };
+  return {
+    response: parseCueResponse(request.mode, result.content),
+    toolCalls: [],
+    ...(result.assistantMessage ? { assistantMessage: result.assistantMessage } : {}),
+  };
 }
 
 async function persistTurn(
@@ -504,29 +553,19 @@ export async function sendCueRequest(request: CueRequest): Promise<CueAIResult> 
 
   let response: CueResponse;
   let toolCalls: CueClientToolCall[] = [];
+  let assistantMessage: AIProviderAssistantMessage | undefined;
   if (!env.supabaseConfigured) {
     const directResult = await sendDirectGroqRequest(request);
     response = directResult.response;
     toolCalls = directResult.toolCalls;
+    assistantMessage = directResult.assistantMessage;
   } else {
     const supabase = getSupabaseClient();
     const { data, error } = await supabase.functions.invoke<unknown>('cue-ai', {
       body: request,
     });
     if (error) {
-      const functionError = await getFunctionError(error);
-      if (
-        env.aiProvider === 'groq' &&
-        env.groqDirectConfigured &&
-        (functionError.code === 'edge_unavailable' ||
-          functionError.code === 'provider_not_configured')
-      ) {
-        const directResult = await sendDirectGroqRequest(request);
-        response = directResult.response;
-        toolCalls = directResult.toolCalls;
-      } else {
-        throw functionError;
-      }
+      throw await getFunctionError(error);
     } else {
       if (!isRecord(data)) {
         throw new CueServiceError('request_failed', 'Cue received an invalid response. Please retry.');
@@ -539,11 +578,17 @@ export async function sendCueRequest(request: CueRequest): Promise<CueAIResult> 
           : request.mode;
       response = parseCueResponse(responseMode, JSON.stringify(responseValue));
       toolCalls = parseClientToolCalls(data.toolCalls ?? []);
+      assistantMessage = parseAssistantMessage(data.assistantMessage);
     }
   }
 
   const persisted = env.supabaseConfigured
     ? await persistTurn(request, response)
     : {};
-  return { response, toolCalls, ...persisted };
+  return {
+    response,
+    toolCalls,
+    ...(assistantMessage ? { assistantMessage } : {}),
+    ...persisted,
+  };
 }

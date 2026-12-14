@@ -285,6 +285,15 @@ export default function HomeScreen() {
           </PressableCard>
           <PressableCard
             accessibilityRole="button"
+            accessibilityLabel="Account and sign-in"
+            onPress={() => router.push('/profile')}
+            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
+            <View style={styles.topIconInner}>
+              <Ionicons name="person-circle-outline" size={20} color={theme.textPrimary} />
+            </View>
+          </PressableCard>
+          <PressableCard
+            accessibilityRole="button"
             accessibilityLabel="Explore Cue features"
             onPress={() => router.push('/explore')}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>

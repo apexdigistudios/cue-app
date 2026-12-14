@@ -5,9 +5,10 @@ type CueTone = 'smooth_rizz' | 'witty' | 'direct' | 'warm';
 type CueToolMode = 'chat_rizz' | 'summarize' | 'screen_qa' | 'live_playground';
 type CueHistoryItem = { role: 'user' | 'assistant'; content: string };
 type CueClientToolCall =
-  | { name: 'capture_or_pick_screen'; arguments: { reason?: string } }
-  | { name: 'activate_tool_mode'; arguments: { mode: CueToolMode } }
+  | { id?: string; name: 'capture_or_pick_screen'; arguments: { reason?: string } }
+  | { id?: string; name: 'activate_tool_mode'; arguments: { mode: CueToolMode } }
   | {
+      id?: string;
       name: 'open_attachment_sheet';
       arguments: { kind?: 'photo' | 'document' | 'note' };
     };
@@ -148,9 +149,14 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
       throw new Error('The AI provider returned an invalid app action.');
     }
     const fn = item.function;
-    if (typeof fn.name !== 'string' || typeof fn.arguments !== 'string') {
+    if (
+      typeof fn.name !== 'string' ||
+      typeof fn.arguments !== 'string' ||
+      (item.id !== undefined && typeof item.id !== 'string')
+    ) {
       throw new Error('The AI provider returned an invalid app action.');
     }
+    const id = typeof item.id === 'string' ? item.id : undefined;
     let args: unknown;
     try {
       args = JSON.parse(fn.arguments) as unknown;
@@ -164,6 +170,7 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
         throw new Error('The AI provider returned invalid screen capture details.');
       }
       return {
+        ...(id ? { id } : {}),
         name: fn.name,
         arguments: typeof args.reason === 'string' ? { reason: args.reason } : {},
       };
@@ -173,7 +180,11 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
       if (typeof args.mode !== 'string' || !modes.includes(args.mode as CueToolMode)) {
         throw new Error('The AI provider returned an unknown tool mode.');
       }
-      return { name: fn.name, arguments: { mode: args.mode as CueToolMode } };
+      return {
+        ...(id ? { id } : {}),
+        name: fn.name,
+        arguments: { mode: args.mode as CueToolMode },
+      };
     }
     if (fn.name === 'open_attachment_sheet') {
       const kinds = ['photo', 'document', 'note'] as const;
@@ -184,6 +195,7 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
         throw new Error('The AI provider returned an unknown attachment type.');
       }
       return {
+        ...(id ? { id } : {}),
         name: fn.name,
         arguments: args.kind ? { kind: args.kind as (typeof kinds)[number] } : {},
       };
@@ -513,14 +525,10 @@ Deno.serve(async (request) => {
     const hasScreenContext = Boolean(input.screenText?.trim() || input.imageBase64?.trim());
     const toolsEnabled = !hasScreenContext;
     model = input.imageBase64 ? config.visionModel : config.textModel;
-    const configuredKey = Deno.env.get('AI_API_KEY')?.trim();
-    const configuredGroqKey = Deno.env.get('GROQ_API_KEY')?.trim();
-    const apiKey = isConfigured(configuredKey)
-      ? configuredKey
-      : provider === 'groq' && isConfigured(configuredGroqKey)
-        ? configuredGroqKey
-        : undefined;
-    if (!apiKey) {
+    const apiKey = provider === 'groq'
+      ? Deno.env.get('GROQ_API_KEY')?.trim()
+      : Deno.env.get('AI_API_KEY')?.trim();
+    if (!apiKey || !isConfigured(apiKey)) {
       throw Object.assign(new Error('Connect API Keys in .env to go live.'), {
         code: 'provider_not_configured',
         status: 503,
@@ -615,11 +623,28 @@ Deno.serve(async (request) => {
       responseBody = {
         response: { mode: 'assistant', answer: toolConfirmation(toolCalls[0]) },
         toolCalls,
+        assistantMessage: {
+          role: 'assistant',
+          content: answerText || null,
+          tool_calls: toolCalls.map((toolCall, index) => ({
+            id: toolCall.id ?? `cue-tool-${index + 1}`,
+            type: 'function',
+            function: {
+              name: toolCall.name,
+              arguments: JSON.stringify(toolCall.arguments),
+            },
+          })),
+        },
       };
     } else {
       responseBody = {
         response: parseModelResponse(input.mode, answerText),
         toolCalls: [],
+        assistantMessage: {
+          role: 'assistant',
+          content: answerText || null,
+          tool_calls: [],
+        },
       };
     }
     status = 'success';

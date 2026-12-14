@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1088033172234",
+    "project_id": "utility-app-62002",
+    "storage_bucket": "utility-app-62002.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1088033172234:android:429b373415361a73bce8f3",
+        "android_client_info": {
+          "package_name": "online.cue.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1088033172234-vnve7h6eim10gbbmp9k23iub2uo78rgm.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdfvggXHucP-SKZV8U_-yNF3Uf2UsACcU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1088033172234-vnve7h6eim10gbbmp9k23iub2uo78rgm.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

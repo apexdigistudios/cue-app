@@ -24,6 +24,12 @@ export type AIProviderToolCall = {
   };
 };
 
+export type AIProviderAssistantMessage = {
+  role: 'assistant';
+  content: string | null;
+  tool_calls?: AIProviderToolCall[];
+};
+
 export type OpenAICompatibleTool = {
   type: 'function';
   function: {
@@ -156,7 +162,12 @@ function parseToolCalls(value: unknown): AIProviderToolCall[] {
 export async function callOpenAICompatibleChat(
   config: AIProviderConfig,
   payload: OpenAICompatibleChatPayload,
-): Promise<{ content: string; toolCalls?: AIProviderToolCall[]; completionTokens?: number }> {
+): Promise<{
+  content: string;
+  toolCalls?: AIProviderToolCall[];
+  assistantMessage?: AIProviderAssistantMessage;
+  completionTokens?: number;
+}> {
   if (!config.apiKey) {
     throw new CueServiceError(
       'provider_not_configured',
@@ -251,6 +262,15 @@ export async function callOpenAICompatibleChat(
   return {
     content,
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
+    ...(isRecord(message)
+      ? {
+          assistantMessage: {
+            role: 'assistant' as const,
+            content: typeof message.content === 'string' ? message.content : content || null,
+            ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+          },
+        }
+      : {}),
     ...(isRecord(usage) && typeof usage.completion_tokens === 'number'
       ? { completionTokens: usage.completion_tokens }
       : {}),

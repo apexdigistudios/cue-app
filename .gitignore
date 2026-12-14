@@ -31,12 +31,15 @@ yarn-error.*
 *.pem
 
 # local env files
-/.env
+.env
 supabase/.env
 .env*.local
-google-services.json
+*firebase-adminsdk*.json
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+!google-services.json
 GoogleService-Info.plist
-service-account*.json
 
 # typescript
 *.tsbuildinfo
