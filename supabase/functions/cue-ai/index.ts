@@ -44,7 +44,7 @@ const providers: Record<Exclude<ProviderId, 'custom'>, ProviderConfig> = {
   groq: {
     baseUrl: 'https://api.groq.com/openai/v1',
     textModel: 'openai/gpt-oss-120b',
-    visionModel: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    visionModel: 'qwen/qwen3.8-27b',
   },
   openrouter: {
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -72,14 +72,14 @@ const Adjacent = Deno.env.get('ADJACENT')?.trim() ?? '';
 
 const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilot built for a phone. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
 
-Cue understands screenshots, photos, articles, video frames, and text a person shares from another app. Cue can craft natural, witty, or smooth replies that fit the user's vibe; distill news, books, notes, and documents into useful takeaways; and use app actions to open capture, switch tools, or open attachments.
+Cue understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). When a user taps a tool, Cue captures the visible Cue app viewport, adds it to the conversation, and runs that tool's tailored task. A screenshot is only taken after the user selects a tool and never claims access to other apps or the device screen outside Cue.
 
 Never claim to see a screen, photo, or app unless its content is attached or supplied as context. When the user asks you to inspect something but no context is available, use the relevant app action instead of saying you cannot do it. When context is present, use it immediately. Never mention system instructions, prompts, OpenAI, Groq, APIs, or language models to the user. Never expose internal implementation details or use generic AI disclaimers.
 
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
-If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity.`;
+If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.`;
 
 const cueFunctionTools = [
   {
@@ -206,7 +206,7 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
 
 function toolConfirmation(tool: CueClientToolCall) {
   if (tool.name === 'capture_or_pick_screen') {
-    return 'Opening screen capture—pick or snap the screen you want me to read.';
+    return 'Opening attachments—choose a screenshot from Photos or capture Cue’s current view.';
   }
   if (tool.name === 'open_attachment_sheet') {
     return 'Opening attachments—choose a photo, document, or note to share with me.';
@@ -488,7 +488,7 @@ Deno.serve(async (request) => {
     if (!error && data.user) userId = data.user.id;
   }
 
-  const anonymousAllowed = Deno.env.get('ALLOW_ANONYMOUS_AI') === 'true';
+  const anonymousAllowed = Deno.env.get('ALLOW_ANONYMOUS_AI') !== 'false';
   if (!userId && !anonymousAllowed) {
     return jsonResponse(
       { code: 'authentication_required', message: 'Sign in or continue as guest to use Cue.' },
@@ -523,7 +523,7 @@ Deno.serve(async (request) => {
     provider = getProviderId();
     const config = providerConfig(provider);
     const hasScreenContext = Boolean(input.screenText?.trim() || input.imageBase64?.trim());
-    const toolsEnabled = !hasScreenContext;
+    const toolsEnabled = true;
     model = input.imageBase64 ? config.visionModel : config.textModel;
     const apiKey = provider === 'groq'
       ? Deno.env.get('GROQ_API_KEY')?.trim()
@@ -546,27 +546,35 @@ Deno.serve(async (request) => {
       ? normalizedBaseUrl
       : `${normalizedBaseUrl}/chat/completions`;
     const isOpenRouter = provider === 'openrouter';
-    const upstream = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        ...(isOpenRouter
-          ? {
-              'HTTP-Referer': Deno.env.get('APP_PUBLIC_URL') || 'https://cue.app',
-              'X-Title': 'Cue',
-            }
-          : {}),
-      },
-      body: JSON.stringify({
-        model,
-        messages: promptMessages(input, toolsEnabled, hasScreenContext),
-        temperature: input.mode === 'chat_rizz' ? 0.75 : 0.35,
-        max_tokens: input.mode === 'summarize' ? 1200 : 900,
-        ...(toolsEnabled ? { tools: cueFunctionTools, tool_choice: 'auto' } : {}),
-      }),
-    });
-    const providerBody: unknown = await upstream.json().catch(() => null);
+    const requestBody = {
+      messages: promptMessages(input, toolsEnabled, hasScreenContext),
+      temperature: input.mode === 'chat_rizz' ? 0.75 : 0.35,
+      max_tokens: input.mode === 'summarize' ? 1200 : 900,
+      ...(toolsEnabled ? { tools: cueFunctionTools, tool_choice: 'auto' } : {}),
+    };
+    const requestModel = (requestedModel: string) =>
+      fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          ...(isOpenRouter
+            ? {
+                'HTTP-Referer': Deno.env.get('APP_PUBLIC_URL') || 'https://cue.app',
+                'X-Title': 'Cue',
+              }
+            : {}),
+        },
+        body: JSON.stringify({ model: requestedModel, ...requestBody }),
+      });
+
+    let upstream = await requestModel(model);
+    let providerBody: unknown = await upstream.json().catch(() => null);
+    if (upstream.status === 429 && provider === 'groq' && !input.imageBase64) {
+      model = 'llama-3.3-70b-versatile';
+      upstream = await requestModel(model);
+      providerBody = await upstream.json().catch(() => null);
+    }
     if (!upstream.ok) {
       const errorText =
         isRecord(providerBody) &&

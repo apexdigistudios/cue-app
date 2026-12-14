@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -12,7 +13,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FrostedIcon } from '@/components/FrostedIcon';
-import { CueCustomIcon } from '@/components/CueCustomIcon';
 import { cueFeatures, type CueFeatureId } from '@/features';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { type ThemeId } from '@/theme/colors';
@@ -90,7 +90,7 @@ export default function ExploreScreen() {
             accessibilityLabel="Go back"
             onPress={() => router.back()}
             style={[styles.backButton, { backgroundColor: theme.surface }]}>
-            <CueCustomIcon name="chevron-left" size={21} color={theme.textPrimary} />
+            <Ionicons name="chevron-back" size={21} color={theme.textPrimary} />
           </Pressable>
           <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Explore</Text>
           <View style={styles.headerSpacer} />
@@ -108,7 +108,7 @@ export default function ExploreScreen() {
             end={{ x: 1, y: 1 }}
             style={[styles.hero, { borderColor: theme.borderSubtle }]}>
             <View style={styles.heroOrb}>
-              <FrostedIcon name="cue-spark" size={48} iconSize={21} />
+              <FrostedIcon emoji="✨" size={48} />
             </View>
             <Text style={[styles.heroEyebrow, { color: theme.textSecondary }]}>
               MORE WAYS TO MAKE IT CLICK
@@ -126,7 +126,7 @@ export default function ExploreScreen() {
               <Text style={[styles.heroLinkText, { color: theme.textPrimary }]}>
                 Try screen awareness
               </Text>
-              <CueCustomIcon name="chevron-right" size={15} color={theme.textSecondary} />
+              <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
             </Pressable>
           </LinearGradient>
 
@@ -190,7 +190,7 @@ export default function ExploreScreen() {
                         styles.featureCard,
                         { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
                       ]}>
-                      <FrostedIcon name={details.icon} size={40} iconSize={20} />
+                      <FrostedIcon emoji={details.emoji} size={40} />
                       <Text
                         numberOfLines={2}
                         style={[styles.featureTitle, { color: theme.textPrimary }]}>
@@ -202,11 +202,7 @@ export default function ExploreScreen() {
                         {details.description}
                       </Text>
                       <View style={styles.cardArrow}>
-                        <CueCustomIcon
-                          name="chevron-right"
-                          size={15}
-                          color={theme.textSecondary}
-                        />
+                        <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
                       </View>
                     </Pressable>
                   );

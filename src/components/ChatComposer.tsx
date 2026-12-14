@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -14,7 +15,6 @@ import Animated, {
   FadeOut,
 } from 'react-native-reanimated';
 
-import { CueCustomIcon } from '@/components/CueCustomIcon';
 import { PressableCard } from '@/components/PressableCard';
 import { ToolsPopoverMenu, type ComposerToolId } from '@/components/ToolsPopoverMenu';
 import type { CueToolMode } from '@/services/aiService';
@@ -64,11 +64,11 @@ type ChatComposerProps = {
   onSelectTool: (tool: ComposerToolId) => void;
 };
 
-const modeLabels: Record<CueToolMode, string> = {
-  chat_rizz: 'Chat & Rizz',
-  summarize: 'Summarize',
-  screen_qa: 'Screen Q&A',
-  live_playground: 'Live Playground',
+const modeLabels: Record<CueToolMode, { emoji: string; label: string }> = {
+  chat_rizz: { emoji: '⚡', label: 'Reply Helper' },
+  summarize: { emoji: '📝', label: 'Summarize' },
+  screen_qa: { emoji: '🔍', label: 'Explain' },
+  live_playground: { emoji: '📱', label: 'Live Playground' },
 };
 
 export function ChatComposer({
@@ -85,7 +85,7 @@ export function ChatComposer({
   onSelectTool,
 }: ChatComposerProps) {
   const { theme } = useCueTheme();
-  const [inputHeight, setInputHeight] = useState(42);
+  const [inputHeight, setInputHeight] = useState(34);
   const [toolsVisible, setToolsVisible] = useState(false);
   const hasDraft = value.trim().length > 0 || Boolean(selectedImageUri);
 
@@ -102,9 +102,10 @@ export function ChatComposer({
       ) : null}
       <SpringButton
         accessibilityLabel="Open attachments and actions"
+        disabled={loading}
         onPress={onPressAttachment}
         style={[styles.plusButton, { backgroundColor: theme.surfacePill }]}>
-        <CueCustomIcon name="plus" size={21} color={theme.textPrimary} strokeWidth={2} />
+        <Ionicons name="add" size={22} color={theme.textPrimary} />
       </SpringButton>
 
       <View
@@ -117,14 +118,15 @@ export function ChatComposer({
         ]}>
         {activeMode ? (
           <View style={[styles.modeBadge, { backgroundColor: theme.ai.softTint }]}>
+            <Text style={styles.modeEmoji}>{modeLabels[activeMode].emoji}</Text>
             <Text style={[styles.modeBadgeText, { color: theme.accentPrimary }]}>
-              {modeLabels[activeMode]}
+              {modeLabels[activeMode].label}
             </Text>
             <SpringButton
-              accessibilityLabel={`Remove ${modeLabels[activeMode]} mode`}
+              accessibilityLabel={`Remove ${modeLabels[activeMode].label} mode`}
               onPress={onClearMode}
               style={styles.modeClearButton}>
-              <CueCustomIcon name="close" size={13} color={theme.accentPrimary} />
+              <Ionicons name="close" size={14} color={theme.accentPrimary} />
             </SpringButton>
           </View>
         ) : null}
@@ -135,7 +137,7 @@ export function ChatComposer({
               accessibilityLabel="Remove attached image"
               onPress={onRemoveImage}
               style={[styles.removeImageButton, { backgroundColor: theme.surfaceElevated }]}>
-              <CueCustomIcon name="close" size={14} color={theme.textPrimary} />
+              <Ionicons name="close" size={14} color={theme.textPrimary} />
             </SpringButton>
           </View>
         ) : null}
@@ -150,12 +152,12 @@ export function ChatComposer({
             onContentSizeChange={(event) => {
               const contentHeight = event.nativeEvent.contentSize?.height;
               if (typeof contentHeight === 'number') {
-                setInputHeight(Math.max(42, Math.min(120, contentHeight)));
+                setInputHeight(Math.max(34, Math.min(96, contentHeight)));
               }
             }}
             onChangeText={(text) => {
               onChangeText(text);
-              if (!text) setInputHeight(42);
+              if (!text) setInputHeight(34);
             }}
             onSubmitEditing={onSubmit}
             returnKeyType="send"
@@ -167,9 +169,10 @@ export function ChatComposer({
           />
           <SpringButton
             accessibilityLabel="Open Cue tools"
+            disabled={loading}
             onPress={() => setToolsVisible((visible) => !visible)}
             style={styles.libraryButton}>
-            <CueCustomIcon name="tools" size={19} color={theme.textSecondary} strokeWidth={1.9} />
+            <Ionicons name="library-outline" size={19} color={theme.textSecondary} />
           </SpringButton>
           <Animated.View
             key={hasDraft ? 'send' : 'voice'}
@@ -187,19 +190,9 @@ export function ChatComposer({
                 hasDraft && loading ? styles.disabled : null,
               ]}>
               {hasDraft ? (
-                <CueCustomIcon
-                  name="arrow-up"
-                  size={20}
-                  color={theme.contrastButtonIcon}
-                  strokeWidth={2.2}
-                />
+                <Ionicons name="arrow-up" size={19} color={theme.contrastButtonIcon} />
               ) : (
-                <CueCustomIcon
-                  name="voice-wave"
-                  size={19}
-                  color={theme.contrastButtonIcon}
-                  strokeWidth={2}
-                />
+                <Ionicons name="pulse-outline" size={18} color={theme.contrastButtonIcon} />
               )}
             </SpringButton>
           </Animated.View>
@@ -223,24 +216,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   plusButton: {
-    width: 42,
-    height: 42,
+    width: 38,
+    height: 38,
     borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 7,
+    marginBottom: 4,
   },
   capsule: {
     flex: 1,
     minWidth: 0,
-    minHeight: 56,
+    minHeight: 46,
     borderWidth: tokens.spacing.hairline,
     borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
     paddingHorizontal: 7,
-    paddingTop: 6,
-    paddingBottom: 6,
+    paddingTop: 5,
+    paddingBottom: 5,
     shadowColor: tokens.colors.dark.canvas,
     shadowOpacity: 0.12,
     shadowRadius: 14,
@@ -254,11 +247,14 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
     marginLeft: 5,
     marginTop: 4,
-    marginBottom: 2,
     paddingLeft: 9,
     paddingRight: 4,
     minHeight: 25,
     gap: 5,
+    marginBottom: 1,
+  },
+  modeEmoji: {
+    fontSize: 12,
   },
   modeBadgeText: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,
@@ -298,35 +294,35 @@ const styles = StyleSheet.create({
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    minHeight: 42,
+    minHeight: 34,
     gap: 2,
   },
   input: {
     flex: 1,
     minWidth: 0,
-    minHeight: 42,
-    maxHeight: 120,
-    paddingHorizontal: 6,
-    paddingVertical: 9,
+    minHeight: 34,
+    maxHeight: 96,
+    paddingHorizontal: 5,
+    paddingVertical: 6,
     fontFamily: tokens.typography.fontFamily.body,
     fontSize: tokens.typography.size.body,
     lineHeight: 21,
   },
   libraryButton: {
-    width: 36,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   trailingButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
+    marginBottom: 0,
   },
   disabled: {
     opacity: 0.55,

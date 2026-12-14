@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -14,11 +15,12 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { captureScreen } from 'react-native-view-shot';
 
 import { ChatMessageRow, type ChatMessage } from '@/components/ChatMessageRow';
 import { ChatComposer } from '@/components/ChatComposer';
-import { CueCustomIcon, type CueCustomIconName } from '@/components/CueCustomIcon';
 import { CueOrb } from '@/components/CueOrb';
+import { CueSideDrawer } from '@/components/CueSideDrawer';
 import {
   PlusAttachmentSheet,
   type AttachmentAction,
@@ -27,10 +29,7 @@ import {
 import { PressableCard } from '@/components/PressableCard';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { ThinkingStatus } from '@/components/ThinkingStatus';
-import type { ComposerToolId } from '@/components/ToolsPopoverMenu';
-import { type CueFeatureId } from '@/features';
 import {
-  deleteCueConversation,
   sendCueRequest,
   type CueClientToolCall,
   type CueMode,
@@ -38,27 +37,37 @@ import {
   type CueToolMode,
   type CueHistoryItem,
 } from '@/services/aiService';
+import {
+  createLocalConversationId,
+  loadCueConversation,
+  saveLocalCueConversation,
+  type StoredChatMessage,
+} from '@/services/chatHistory';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { cueTools, type CueToolId } from '@/tools';
 import { tokens } from '@/theme/tokens';
 
 type HomeAction = {
-  id: CueFeatureId;
   label: string;
-  icon: CueCustomIconName;
-  route: '/playground' | '/chat-helper' | '/summarizer' | '/coming-soon';
+  emoji: string;
+  tool?: CueToolId;
 };
 
 const quickActions: HomeAction[] = [
-  { id: 'screen-qa', label: 'Screen Aware', icon: 'screen-scan', route: '/playground' },
-  { id: 'chat-rizz', label: 'Chat & Rizz', icon: 'rizz-chat', route: '/chat-helper' },
-  { id: 'book-summary', label: 'Summarize', icon: 'book', route: '/summarizer' },
-  { id: 'image-qa', label: 'Image & Video Q&A', icon: 'photo', route: '/playground' },
-  { id: 'tools', label: 'Tools', icon: 'tools', route: '/coming-soon' },
+  { label: 'Explain View', emoji: '🔍', tool: 'explain' },
+  { label: 'Reply Helper', emoji: '⚡', tool: 'reply-helper' },
+  { label: 'Summarize', emoji: '📝', tool: 'summarize' },
+  { label: 'Translate', emoji: '🌐', tool: 'translate' },
+  { label: 'All Tools', emoji: '🧰' },
 ];
 
 function createMessageId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function currentTimeMs() {
+  return Date.now();
 }
 
 function responseText(response: CueResponse) {
@@ -72,7 +81,7 @@ function responseText(response: CueResponse) {
 }
 
 export default function HomeScreen() {
-  const { theme, themeId, toggleTheme } = useCueTheme();
+  const { theme } = useCueTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -83,7 +92,10 @@ export default function HomeScreen() {
   const [selectedImage, setSelectedImage] = useState<CueImageAttachment>();
   const [conversationId, setConversationId] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const captureInProgress = useRef(false);
   const [attachmentSheetVisible, setAttachmentSheetVisible] = useState(false);
+  const [drawerVisible, setDrawerVisible] = useState(false);
   const [activeMode, setActiveMode] = useState<CueToolMode | null>(null);
   const hasConversation = messages.length > 0;
   const hasPrompt = prompt.trim().length > 0;
@@ -107,41 +119,15 @@ export default function HomeScreen() {
     return () => cancelAnimationFrame(frame);
   }, [isConversationActive, loading, messages]);
 
-  const openAction = (action: HomeAction) => {
-    if (action.route === '/coming-soon') {
-      router.push({ pathname: action.route, params: { feature: action.id } });
-      return;
-    }
-    router.push(action.route);
-  };
-
-  const selectTool = (tool: ComposerToolId) => {
-    if (tool === 'chat-rizz') {
-      setActiveMode('chat_rizz');
-    } else if (tool === 'screen-qa') {
-      setActiveMode('screen_qa');
-    } else if (tool === 'summarize') {
-      setActiveMode('summarize');
-    } else if (tool === 'scene-id') {
-      router.push({ pathname: '/coming-soon', params: { feature: 'video-scene' } });
-    } else {
-      router.push({
-        pathname: '/coming-soon',
-        params: { feature: tool === 'translate' ? 'translation' : 'song-id' },
-      });
-    }
-  };
-
   const selectAttachmentAction = (action: AttachmentAction) => {
     if (action === 'deep-thinking') {
-      setPrompt('Give me a careful, detailed answer with a concise explanation: ');
-      setNotice('');
+      void runTool('explain');
     } else if (action === 'chat-rizz') {
-      router.push('/chat-helper');
+      void runTool('reply-helper');
     } else if (action === 'web-facts') {
-      router.push({ pathname: '/coming-soon', params: { feature: 'quick-launcher' } });
+      void runTool('fact-check');
     } else {
-      router.push('/summarizer');
+      void runTool('extract-text');
     }
   };
 
@@ -153,23 +139,27 @@ export default function HomeScreen() {
     setActiveMode(toolCall.arguments.mode);
   };
 
-  const sendPrompt = async () => {
-    const userPrompt = prompt.trim();
-    const image = selectedImage;
-    if (loading) return;
+  const sendPrompt = async (override?: {
+    userPrompt: string;
+    image: CueImageAttachment;
+    mode: CueMode;
+  }) => {
+    const userPrompt = override?.userPrompt.trim() ?? prompt.trim();
+    const image = override?.image ?? selectedImage;
+    if (loading || capturing) return;
     if (!userPrompt && !image) {
       setNotice('Add a question and choose a Cue tool to get started.');
       return;
     }
     const submittedPrompt =
       userPrompt || 'Describe this image and note the most important visible details.';
-    const requestMode: CueMode = image
+    const requestMode: CueMode = override?.mode ?? (image
       ? /\b(summarize|summary|summarise|tl;dr|key takeaways)\b/i.test(submittedPrompt)
         ? 'summarize'
         : 'screen_qa'
       : activeMode === 'live_playground'
         ? 'screen_qa'
-        : activeMode ?? 'assistant';
+        : activeMode ?? 'assistant');
 
     const history: CueHistoryItem[] = messages.map(({ role, content }) => ({ role, content }));
     const userMessage: ChatMessage = {
@@ -180,7 +170,7 @@ export default function HomeScreen() {
       createdAt: new Date(),
     };
     const requestId = ++requestSequence.current;
-    const startedAt = Date.now();
+    const startedAt = currentTimeMs();
     setMessages((current) => [...current, userMessage]);
     setPrompt('');
     setSelectedImage(undefined);
@@ -201,17 +191,146 @@ export default function HomeScreen() {
         id: createMessageId(),
         role: 'assistant',
         content: responseText(result.response),
-        thinkingDurationSeconds: Math.round((Date.now() - startedAt) / 1000),
+        thinkingDurationSeconds: Math.round((currentTimeMs() - startedAt) / 1000),
         createdAt: new Date(),
       };
-      setMessages((current) => [...current, assistantMessage]);
-      setConversationId(result.conversationId);
+      const completedMessages = [...messages, userMessage, assistantMessage];
+      const nextConversationId = result.conversationId ?? conversationId ?? createLocalConversationId();
+      setMessages(completedMessages);
+      setConversationId(nextConversationId);
       if (result.persistenceWarning) setNotice(result.persistenceWarning);
+      try {
+        await saveLocalCueConversation({
+          id: nextConversationId,
+          title: userPrompt.slice(0, 100) || 'Cue conversation',
+          mode: requestMode,
+          updatedAt: assistantMessage.createdAt.toISOString(),
+          messages: completedMessages.map((message): StoredChatMessage => ({
+            id: message.id,
+            role: message.role,
+            content: message.content,
+            createdAt: message.createdAt.toISOString(),
+            ...(message.imageUri ? { imageUri: message.imageUri } : {}),
+            ...(message.thinkingDurationSeconds !== undefined
+              ? { thinkingDurationSeconds: message.thinkingDurationSeconds }
+              : {}),
+          })),
+        });
+      } catch (error: unknown) {
+        setNotice(`Cue replied, but could not save this chat on the device: ${getCueErrorMessage(error)}`);
+      }
     } catch (error: unknown) {
       if (requestSequence.current === requestId) setNotice(getCueErrorMessage(error));
     } finally {
       if (requestSequence.current === requestId) setLoading(false);
     }
+  };
+
+  const captureVisibleScreen = async (): Promise<CueImageAttachment> => {
+    try {
+      const dataUri = await captureScreen({
+        format: 'jpg',
+        quality: 0.55,
+        width: Math.min(width, 430),
+        result: 'data-uri',
+      });
+      if (!dataUri.startsWith('data:image/')) {
+        throw new Error('The screen capture did not produce an image.');
+      }
+      return {
+        uri: dataUri,
+        base64: dataUri,
+        width: Math.min(width, 430),
+        height: Math.max(1, Math.round(width * 1.8)),
+      };
+    } catch {
+      setNotice('Cue could not capture this app screen. Choose a screenshot or image instead.');
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        base64: true,
+        quality: 0.75,
+        selectionLimit: 1,
+      });
+      if (pickerResult.canceled) {
+        throw new Error('No image was selected, so the tool task was cancelled.');
+      }
+      const asset = pickerResult.assets[0];
+      if (!asset?.base64) {
+        throw new Error('The selected image could not be read. Please choose another one.');
+      }
+      return {
+        uri: asset.uri,
+        base64: asset.base64,
+        width: asset.width,
+        height: asset.height,
+      };
+    }
+  };
+
+  const runTool = async (toolId: CueToolId) => {
+    if (loading || captureInProgress.current) return;
+    const tool = cueTools.find((item) => item.id === toolId);
+    if (!tool) {
+      setNotice('Cue could not open that tool.');
+      return;
+    }
+    const captureRequestId = ++requestSequence.current;
+    captureInProgress.current = true;
+    setCapturing(true);
+    setNotice(
+      selectedImage
+        ? `${tool.emoji} Using the image you attached for ${tool.title}…`
+        : `${tool.emoji} Capturing the visible Cue screen for ${tool.title}…`,
+    );
+    setActiveMode(
+      tool.mode === 'chat_rizz' || tool.mode === 'screen_qa' || tool.mode === 'summarize'
+        ? tool.mode
+        : null,
+    );
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const image = selectedImage ?? await captureVisibleScreen();
+      if (requestSequence.current !== captureRequestId) return;
+      setSelectedImage(image);
+      setNotice(`${tool.emoji} Snapshot added to chat. Cue is running ${tool.title}…`);
+      captureInProgress.current = false;
+      setCapturing(false);
+      const taskPrompt = prompt.trim()
+        ? `${tool.prompt}\n\nPlease also follow this request: ${prompt.trim()}`
+        : tool.prompt;
+      await sendPrompt({ userPrompt: taskPrompt, image, mode: tool.mode });
+    } catch (cause: unknown) {
+      if (requestSequence.current === captureRequestId) {
+        setNotice(getCueErrorMessage(cause));
+      }
+    } finally {
+      if (requestSequence.current === captureRequestId) {
+        captureInProgress.current = false;
+        setCapturing(false);
+      }
+    }
+  };
+
+  const openConversation = async (id: string) => {
+    const conversation = await loadCueConversation(id);
+    requestSequence.current += 1;
+    captureInProgress.current = false;
+    setCapturing(false);
+    captureInProgress.current = false;
+    setCapturing(false);
+    setMessages(
+      conversation.messages.map((message) => ({
+        ...message,
+        createdAt: new Date(message.createdAt),
+      })),
+    );
+    setConversationId(conversation.id);
+    setPrompt('');
+    setSelectedImage(undefined);
+    setActiveMode(null);
+    setLoading(false);
+    setNotice('');
+    scrollRef.current?.scrollToEnd({ animated: false });
   };
 
   const copyAnswer = async (answer: string) => {
@@ -225,8 +344,7 @@ export default function HomeScreen() {
   };
 
   const startNewChat = () => {
-    const savedConversationId = conversationId;
-    const resetId = ++requestSequence.current;
+    requestSequence.current += 1;
     setMessages([]);
     setPrompt('');
     setSelectedImage(undefined);
@@ -236,21 +354,22 @@ export default function HomeScreen() {
     setLoading(false);
     setNotice('');
     scrollRef.current?.scrollTo({ y: 0, animated: true });
-    if (!savedConversationId) return;
-
-    void deleteCueConversation(savedConversationId).catch((error: unknown) => {
-      if (requestSequence.current === resetId) {
-        setNotice(
-          `Chat reset here, but its saved copy could not be deleted: ${getCueErrorMessage(error)}`,
-        );
-      }
-    });
   };
 
   const composerNoticeIsInfo =
     notice.startsWith('Copied') ||
     notice.startsWith('Response received') ||
-    notice.startsWith('Image attached');
+    notice.startsWith('Image attached') ||
+    notice.startsWith('Capturing') ||
+    notice.startsWith('Snapshot added') ||
+    notice.startsWith('📝') ||
+    notice.startsWith('🔍') ||
+    notice.startsWith('🌐') ||
+    notice.startsWith('✅') ||
+    notice.startsWith('⚡') ||
+    notice.startsWith('📄') ||
+    notice.startsWith('🎯') ||
+    notice.startsWith('This chat is saved');
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -258,38 +377,11 @@ export default function HomeScreen() {
         <View style={styles.topBar}>
           <PressableCard
             accessibilityRole="button"
-            accessibilityLabel="New chat"
-            onPress={startNewChat}
+            accessibilityLabel="Open Cue navigation"
+            onPress={() => setDrawerVisible(true)}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
             <View style={styles.topIconInner}>
-              <CueCustomIcon name="new-chat" size={19} color={theme.textPrimary} />
-            </View>
-          </PressableCard>
-          <PressableCard
-            accessibilityRole="button"
-            accessibilityLabel={`Switch to ${theme.mode === 'dark' ? 'light' : 'dark'} appearance`}
-            accessibilityHint={themeId === 'system' ? 'System appearance is currently active' : undefined}
-            onPress={() => {
-              void toggleTheme().catch((error: unknown) => {
-                setNotice(error instanceof Error ? error.message : 'Could not change appearance.');
-              });
-            }}
-            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
-            <View style={styles.topIconInner}>
-              <Ionicons
-                name={theme.mode === 'dark' ? 'sunny-outline' : 'moon-outline'}
-                size={19}
-                color={theme.textPrimary}
-              />
-            </View>
-          </PressableCard>
-          <PressableCard
-            accessibilityRole="button"
-            accessibilityLabel="Account and sign-in"
-            onPress={() => router.push('/profile')}
-            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
-            <View style={styles.topIconInner}>
-              <Ionicons name="person-circle-outline" size={20} color={theme.textPrimary} />
+              <Ionicons name="menu-outline" size={21} color={theme.textPrimary} />
             </View>
           </PressableCard>
           <PressableCard
@@ -298,7 +390,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/explore')}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
             <View style={styles.topIconInner}>
-              <CueCustomIcon name="explore" size={19} color={theme.textPrimary} />
+              <Ionicons name="compass-outline" size={20} color={theme.textPrimary} />
             </View>
           </PressableCard>
         </View>
@@ -341,23 +433,19 @@ export default function HomeScreen() {
                   <View style={[styles.headlineAccent, { backgroundColor: theme.accentPrimary }]} />
                 </View>
                 <View style={[styles.actionsRow, { columnGap: actionGap }]}>
-                  {quickActions.map((action, index) => (
+                  {quickActions.map((action) => (
                     <PressableCard
-                      key={action.id}
+                      key={action.label}
                       accessibilityRole="button"
                       accessibilityLabel={action.label}
-                      onPress={() => openAction(action)}
+                      disabled={loading || capturing}
+                      onPress={() => {
+                        if (action.tool) void runTool(action.tool);
+                        else setDrawerVisible(true);
+                      }}
                       style={[styles.actionItem, { width: actionWidth }]}>
                       <View style={styles.actionInner}>
-                        <CueCustomIcon
-                          name={action.icon}
-                          size={20}
-                          color={
-                            index === quickActions.length - 1
-                              ? theme.textSecondary
-                              : tokens.ai.sapphireCore
-                          }
-                        />
+                        <Text style={styles.actionEmoji}>{action.emoji}</Text>
                         <Text
                           numberOfLines={2}
                           style={[styles.actionLabel, { color: theme.textSecondary }]}>
@@ -394,7 +482,7 @@ export default function HomeScreen() {
             <ChatComposer
               value={prompt}
               selectedImageUri={selectedImage?.uri}
-              loading={loading}
+              loading={loading || capturing}
               activeMode={activeMode}
               onClearMode={() => setActiveMode(null)}
               onChangeText={(value) => {
@@ -407,7 +495,7 @@ export default function HomeScreen() {
                 router.push({ pathname: '/coming-soon', params: { feature: 'tools' } })
               }
               onRemoveImage={() => setSelectedImage(undefined)}
-              onSelectTool={selectTool}
+              onSelectTool={(tool) => void runTool(tool)}
             />
           </View>
         </KeyboardAvoidingView>
@@ -423,6 +511,15 @@ export default function HomeScreen() {
         }}
         onAction={selectAttachmentAction}
       />
+      <CueSideDrawer
+        visible={drawerVisible}
+        busy={loading || capturing}
+        currentConversationId={conversationId}
+        onClose={() => setDrawerVisible(false)}
+        onNewChat={startNewChat}
+        onSelectConversation={openConversation}
+        onSelectTool={(tool) => void runTool(tool)}
+      />
     </View>
   );
 }
@@ -430,6 +527,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  actionEmoji: {
+    fontSize: 20,
   },
   safeArea: {
     flex: 1,

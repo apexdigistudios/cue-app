@@ -36,7 +36,7 @@ export default function ComingSoonScreen({ featureId }: ComingSoonScreenProps) {
           showsVerticalScrollIndicator={false}>
           <View style={styles.content}>
             <View style={styles.iconStage}>
-              <FrostedIcon name={feature.icon} size={86} iconSize={34} />
+              <FrostedIcon emoji={feature.emoji} size={86} />
             </View>
             <Text style={[styles.eyebrow, { color: theme.accentPrimary }]}>ON CUE’S RADAR</Text>
             <Text style={[styles.title, { color: theme.textPrimary }]}>{feature.title}</Text>

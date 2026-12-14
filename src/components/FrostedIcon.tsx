@@ -1,18 +1,16 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { CueCustomIcon, type CueCustomIconName } from '@/components/CueCustomIcon';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 
 type FrostedIconProps = {
-  name: CueCustomIconName;
+  emoji: string;
   size?: number;
-  iconSize?: number;
   shape?: 'circle' | 'tile';
 };
 
-export function FrostedIcon({ name, size = 54, iconSize = 21, shape = 'tile' }: FrostedIconProps) {
+export function FrostedIcon({ emoji, size = 54, shape = 'tile' }: FrostedIconProps) {
   const { theme } = useCueTheme();
   const radius = shape === 'circle' ? size / 2 : size * 0.36;
 
@@ -60,7 +58,7 @@ export function FrostedIcon({ name, size = 54, iconSize = 21, shape = 'tile' }: 
             },
           ]}
         />
-        <CueCustomIcon name={name} size={iconSize} color={theme.accentPrimary} />
+        <Text style={{ fontSize: size * 0.38 }}>{emoji}</Text>
       </LinearGradient>
     </View>
   );

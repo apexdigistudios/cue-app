@@ -1,5 +1,3 @@
-import type { CueCustomIconName } from '@/components/CueCustomIcon';
-
 export type CueFeatureId =
   | 'screen-qa'
   | 'chat-rizz'
@@ -20,84 +18,84 @@ export type CueFeatureId =
 export type CueFeature = {
   title: string;
   description: string;
-  icon: CueCustomIconName;
+  emoji: string;
 };
 
 export const cueFeatures: Record<CueFeatureId, CueFeature> = {
   'screen-qa': {
     title: 'Screen Q&A',
     description: 'Ask Cue about what is on screen and get a clear answer in context.',
-    icon: 'screen-scan',
+    emoji: '🔍',
   },
   'chat-rizz': {
     title: 'Chat & Rizz Co-Pilot',
     description: 'Explore reply ideas that match your tone and the conversation.',
-    icon: 'rizz-chat',
+    emoji: '⚡',
   },
   'book-summary': {
     title: 'Book & Novel Summary',
     description: 'Pull out the main idea, themes, and details worth remembering.',
-    icon: 'book',
+    emoji: '📚',
   },
   'message-writer': {
     title: 'Message & Email Writer',
     description: 'Shape a thoughtful message or email for the moment.',
-    icon: 'file-text',
+    emoji: '✍️',
   },
   'video-scene': {
     title: 'Video & Movie Scene ID',
     description: 'Ask about a scene, character, or visual detail.',
-    icon: 'video',
+    emoji: '🎬',
   },
   'image-qa': {
     title: 'Image Q&A',
     description: 'Understand what stands out in an image and ask follow-up questions.',
-    icon: 'photo',
+    emoji: '🖼️',
   },
   'style-edits': {
     title: 'Style & Edits',
     description: 'Explore visual styles and edits for your images.',
-    icon: 'cue-spark',
+    emoji: '✨',
   },
   'text-to-image': {
     title: 'Text-to-Image',
     description: 'Turn a written idea into a visual concept.',
-    icon: 'new-chat',
+    emoji: '🎨',
   },
   translation: {
     title: 'Dialogue Translation',
     description: 'Translate dialogue while keeping the tone and context.',
-    icon: 'network',
+    emoji: '🌐',
   },
   'song-id': {
     title: 'Song Identification',
     description: 'Identify a song and explore the lyrics or artist.',
-    icon: 'audio-bars',
+    emoji: '🎵',
   },
   reminders: {
     title: 'Smart Reminders',
     description: 'Turn a passing thought into a reminder at the right time.',
-    icon: 'clock',
+    emoji: '⏰',
   },
   'quick-launcher': {
     title: 'Quick Launcher',
     description: 'Jump straight into the Cue feature you need.',
-    icon: 'cue-spark',
+    emoji: '🧭',
   },
   tools: {
     title: 'Cue Tools',
     description: 'Explore a growing set of quick utilities built around your screen.',
-    icon: 'tools',
+    emoji: '🧰',
   },
   'person-removal': {
     title: 'Person Removal',
     description: 'Clean up a photo by removing an unwanted person or object.',
-    icon: 'screen-scan',
+    emoji: '🪄',
   },
   call: {
     title: 'Call Assistant',
     description: 'Get real-time help preparing for a call or finding the right words.',
-    icon: 'voice-wave',
+    emoji: '🎙️',
   },
 };
 

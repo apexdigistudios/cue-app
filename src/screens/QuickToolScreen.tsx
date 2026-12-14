@@ -15,7 +15,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FrostedIcon } from '@/components/FrostedIcon';
-import type { CueCustomIconName } from '@/components/CueCustomIcon';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import {
   sendCueRequest,
@@ -48,7 +47,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const isChat = mode === 'chat';
-  const icon: CueCustomIconName = isChat ? 'rizz-chat' : 'checklist';
+  const emoji = isChat ? '⚡' : '📝';
   const title = isChat ? 'Chat & Rizz Helper' : 'Quick Summarizer';
   const run = async () => {
     if (loading) return;
@@ -114,7 +113,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.heroRow}>
-            <FrostedIcon name={icon} size={60} iconSize={24} />
+            <FrostedIcon emoji={emoji} size={60} />
             <View style={styles.heroCopy}>
               <Text style={[styles.eyebrow, { color: theme.accentPrimary }]}>
                 {isChat ? 'FIND YOUR WORDS' : 'GET THE MAIN IDEA'}

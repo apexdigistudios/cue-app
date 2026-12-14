@@ -1,4 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { captureScreen } from 'react-native-view-shot';
 import { useState } from 'react';
 import {
   Image,
@@ -14,7 +16,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
-import { CueCustomIcon, type CueCustomIconName } from '@/components/CueCustomIcon';
 import { PressableCard } from '@/components/PressableCard';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
@@ -42,41 +43,41 @@ type PlusAttachmentSheetProps = {
 
 const actions: {
   id: AttachmentAction;
-  icon: CueCustomIconName;
+  emoji: string;
   title: string;
   detail: string;
 }[] = [
   {
     id: 'deep-thinking',
-    icon: 'cue-spark',
+    emoji: '🔍',
     title: 'Deep Thinking',
     detail: 'A careful, detailed answer',
   },
   {
     id: 'chat-rizz',
-    icon: 'rizz-chat',
+    emoji: '⚡',
     title: 'Chat & Rizz Reply',
     detail: 'Craft smart replies for any convo',
   },
   {
     id: 'web-facts',
-    icon: 'network',
-    title: 'Web & Quick Facts',
-    detail: 'Fast answers and breakdowns',
+    emoji: '✅',
+    title: 'Fact-Check',
+    detail: 'Assess visible claims carefully',
   },
   {
     id: 'files-text',
-    icon: 'file-text',
+    emoji: '📄',
     title: 'Add Files / Text',
     detail: 'Summarize articles, notes, or docs',
   },
 ];
 
 const mediaTiles = [
-  { label: 'Camera', icon: 'camera', kind: 'camera' },
-  { label: 'Photos', icon: 'photo', kind: 'gallery' },
-  { label: 'Screenshot', icon: 'screen-scan', kind: 'gallery' },
-  { label: 'Recent', icon: 'clock', kind: 'gallery' },
+  { label: 'Camera', emoji: '📷', kind: 'camera' },
+  { label: 'Photos', emoji: '🖼️', kind: 'gallery' },
+  { label: 'Cue View', emoji: '📱', kind: 'capture' },
+  { label: 'Recent', emoji: '🕘', kind: 'gallery' },
 ] as const;
 
 export function PlusAttachmentSheet({
@@ -151,6 +152,35 @@ export function PlusAttachmentSheet({
     }
   };
 
+  const captureCueView = async (tileIndex: number) => {
+    setError('');
+    try {
+      const uri = await captureScreen({
+        format: 'jpg',
+        quality: 0.65,
+        width: Math.min(width, 430),
+        result: 'data-uri',
+      });
+      if (!uri.startsWith('data:image/')) {
+        throw new Error('Cue could not capture this app view.');
+      }
+      setSelectedTile(tileIndex);
+      onClose();
+      onSelectImage({
+        uri,
+        base64: uri,
+        width: Math.min(width, 430),
+        height: Math.max(1, Math.round(width * 1.8)),
+      });
+    } catch (cause: unknown) {
+      setError(
+        cause instanceof Error
+          ? `${cause.message} Choose a screenshot or image from Photos instead.`
+          : 'Cue could not capture this app view. Choose an image from Photos instead.',
+      );
+    }
+  };
+
   const activateAction = (action: AttachmentAction) => {
     onClose();
     onAction(action);
@@ -200,7 +230,7 @@ export function PlusAttachmentSheet({
               onPress={() => void chooseFromLibrary(1)}
               style={styles.allPhotosButton}>
               <Text style={[styles.allPhotosText, { color: theme.accentPrimary }]}>All Photos</Text>
-              <CueCustomIcon name="chevron-right" size={13} color={theme.accentPrimary} />
+              <Ionicons name="chevron-forward" size={13} color={theme.accentPrimary} />
             </Pressable>
           </View>
           <ScrollView
@@ -216,10 +246,15 @@ export function PlusAttachmentSheet({
                     key={tile.label}
                     accessibilityRole="button"
                     accessibilityLabel={
-                      tile.kind === 'camera' ? 'Take a photo' : `Choose from ${tile.label}`
+                      tile.kind === 'camera'
+                        ? 'Take a photo'
+                        : tile.kind === 'capture'
+                          ? 'Capture Cue app view'
+                          : `Choose from ${tile.label}`
                     }
                     onPress={() => {
                       if (tile.kind === 'camera') void takePhoto();
+                      else if (tile.kind === 'capture') void captureCueView(index);
                       else void chooseFromLibrary(index);
                     }}
                     style={{ width: tileSize, height: tileSize }}>
@@ -240,19 +275,11 @@ export function PlusAttachmentSheet({
                           accessibilityLabel="Selected image"
                         />
                       ) : (
-                        <CueCustomIcon
-                          name={tile.icon}
-                          size={25}
-                          color={theme.textSecondary}
-                        />
+                        <Text style={styles.mediaEmoji}>{tile.emoji}</Text>
                       )}
                       {selected ? (
                         <View style={[styles.selectionMark, { backgroundColor: theme.accentPrimary }]}>
-                          <CueCustomIcon
-                            name="check"
-                            size={11}
-                            color={tokens.ai.onAccent}
-                          />
+                          <Ionicons name="checkmark" size={12} color={tokens.ai.onAccent} />
                         </View>
                       ) : null}
                     </View>
@@ -270,16 +297,16 @@ export function PlusAttachmentSheet({
               accessibilityRole="button"
               onPress={() => void chooseFromLibrary(1)}
               style={styles.analyzeRow}>
-              <CueCustomIcon name="screen-scan" size={20} color={tokens.ai.sapphireCore} />
+              <Text style={styles.actionEmoji}>🖼️</Text>
               <View style={styles.actionCopy}>
                 <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
                   Analyze Image / Screenshot
                 </Text>
                 <Text style={[styles.actionDetail, { color: theme.textSecondary }]}>
-                  Ask Cue about any photo or screen
+                  Choose a photo or capture Cue&apos;s current view
                 </Text>
               </View>
-              <CueCustomIcon name="chevron-right" size={15} color={theme.textSecondary} />
+              <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
             </Pressable>
             {actions.map((action) => (
               <Pressable
@@ -287,13 +314,7 @@ export function PlusAttachmentSheet({
                 accessibilityRole="button"
                 onPress={() => activateAction(action.id)}
                 style={styles.actionRow}>
-                <CueCustomIcon
-                  name={action.icon}
-                  size={20}
-                  color={action.id === 'deep-thinking' || action.id === 'chat-rizz'
-                    ? tokens.ai.sapphireCore
-                    : theme.textSecondary}
-                />
+                <Text style={styles.actionEmoji}>{action.emoji}</Text>
                 <View style={styles.actionCopy}>
                   <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
                     {action.title}
@@ -302,7 +323,7 @@ export function PlusAttachmentSheet({
                     {action.detail}
                   </Text>
                 </View>
-                <CueCustomIcon name="chevron-right" size={15} color={theme.textSecondary} />
+                <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
               </Pressable>
             ))}
           </ScrollView>
@@ -384,6 +405,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  mediaEmoji: {
+    fontSize: 24,
+  },
   selectedPhoto: {
     ...StyleSheet.absoluteFill,
     resizeMode: 'cover',
@@ -424,6 +448,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  actionEmoji: {
+    width: 23,
+    textAlign: 'center',
+    fontSize: 19,
   },
   actionTitle: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,

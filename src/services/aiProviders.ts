@@ -54,6 +54,8 @@ export type OpenAICompatibleChatPayload = {
   tool_choice?: 'auto';
 };
 
+const GROQ_TEXT_FALLBACK_MODEL = 'llama-3.3-70b-versatile';
+
 export const aiProviderRegistry: Record<Exclude<CueAIProvider, 'custom'>, AIProviderConfig> = {
   groq: {
     name: 'Groq',
@@ -227,6 +229,17 @@ export async function callOpenAICompatibleChat(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 429 &&
+      config.name === 'Groq' &&
+      !payload.imageBase64 &&
+      payload.model !== GROQ_TEXT_FALLBACK_MODEL
+    ) {
+      return callOpenAICompatibleChat(config, {
+        ...payload,
+        model: GROQ_TEXT_FALLBACK_MODEL,
+      });
+    }
     const upstreamMessage = errorMessage(body);
     if (response.status === 429) {
       throw new CueServiceError(

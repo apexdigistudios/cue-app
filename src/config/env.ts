@@ -11,7 +11,7 @@ const publicEnv = {
     process.env.EXPO_PUBLIC_GROQ_TEXT_MODEL?.trim() || 'openai/gpt-oss-120b',
   groqVisionModel:
     process.env.EXPO_PUBLIC_GROQ_VISION_MODEL?.trim() ||
-    'meta-llama/llama-4-scout-17b-16e-instruct',
+    'qwen/qwen3.8-27b',
   aiProvider: process.env.EXPO_PUBLIC_AI_PROVIDER?.trim().toLowerCase() ?? 'groq',
 };
 

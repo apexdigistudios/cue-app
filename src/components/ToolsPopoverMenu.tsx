@@ -1,27 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import { CueCustomIcon, type CueCustomIconName } from '@/components/CueCustomIcon';
 import { PressableCard } from '@/components/PressableCard';
+import { cueTools, type CueToolId } from '@/tools';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 
-export type ComposerToolId =
-  | 'chat-rizz'
-  | 'screen-qa'
-  | 'summarize'
-  | 'scene-id'
-  | 'translate'
-  | 'song-id';
-
-const tools: { id: ComposerToolId; label: string; icon: CueCustomIconName }[] = [
-  { id: 'chat-rizz', label: 'Chat & Rizz Co-Pilot', icon: 'rizz-chat' },
-  { id: 'screen-qa', label: 'Live Screen Q&A', icon: 'screen-scan' },
-  { id: 'summarize', label: 'Smart Summarizer', icon: 'checklist' },
-  { id: 'scene-id', label: 'Scene & Video ID', icon: 'video' },
-  { id: 'translate', label: 'Dialogue Translator', icon: 'network' },
-  { id: 'song-id', label: 'Song Identifier', icon: 'audio-bars' },
-];
+export type ComposerToolId = CueToolId;
 
 type ToolsPopoverMenuProps = {
   onClose: () => void;
@@ -50,7 +36,7 @@ export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
           onPress={onClose}
           style={styles.closeButton}>
           <View style={styles.closeButtonInner}>
-            <CueCustomIcon name="close" size={17} color={theme.textSecondary} />
+            <Ionicons name="close" size={18} color={theme.textSecondary} />
           </View>
         </PressableCard>
       </View>
@@ -58,19 +44,19 @@ export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
         style={styles.scroll}
         contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}>
-        {tools.map((tool) => (
+        {cueTools.map((tool) => (
           <PressableCard
             key={tool.id}
             accessibilityRole="button"
-            accessibilityLabel={tool.label}
+            accessibilityLabel={`${tool.emoji} ${tool.title}`}
             onPress={() => onSelect(tool.id)}
             style={styles.rowOuter}>
             <View style={[styles.row, { borderColor: theme.borderSubtle }]}>
-              <CueCustomIcon name={tool.icon} size={19} color={theme.textSecondary} />
+              <Text style={styles.emoji}>{tool.emoji}</Text>
               <Text numberOfLines={1} style={[styles.label, { color: theme.textPrimary }]}>
-                {tool.label}
+                {tool.title}
               </Text>
-              <CueCustomIcon name="chevron-right" size={14} color={theme.textSecondary} />
+              <Ionicons name="chevron-forward" size={14} color={theme.textSecondary} />
             </View>
           </PressableCard>
         ))}
@@ -142,5 +128,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
     fontFamily: tokens.typography.fontFamily.bodyMedium,
     fontSize: tokens.typography.size.small,
+  },
+  emoji: {
+    width: 23,
+    textAlign: 'center',
+    fontSize: 18,
   },
 });

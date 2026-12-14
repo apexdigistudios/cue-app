@@ -8,6 +8,7 @@ import {
   type AIProviderAssistantMessage,
   type OpenAICompatibleTool,
 } from '@/services/aiProviders';
+import { createLocalConversationId } from '@/services/chatHistory';
 import { CueServiceError, type CueServiceErrorCode } from '@/services/serviceErrors';
 import { getSupabaseClient } from '@/services/supabase';
 
@@ -47,25 +48,6 @@ export type CueAIResult = {
   persistenceWarning?: string;
 };
 
-export async function deleteCueConversation(conversationId: string) {
-  const supabase = getSupabaseClient();
-  const { data, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = data.session?.user.id;
-  if (!userId) {
-    throw new CueServiceError(
-      'authentication_required',
-      'Sign in or continue as guest to manage saved conversations.',
-    );
-  }
-  const { error } = await supabase
-    .from('conversations')
-    .delete()
-    .eq('id', conversationId)
-    .eq('user_id', userId);
-  if (error) throw error;
-}
-
 function requestContent(request: CueRequest) {
   return request.screenText
     ? `${request.userPrompt}\n\n[Screen context: ${request.screenText.length} characters]`
@@ -84,14 +66,14 @@ function responseContent(response: CueResponse) {
 
 export const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilot built for a phone. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
 
-Cue understands screenshots, photos, articles, video frames, and text a person shares from another app. Cue can craft natural, witty, or smooth replies that fit the user's vibe; distill news, books, notes, and documents into useful takeaways; and use app actions to open capture, switch tools, or open attachments.
+Cue understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). When a user taps a tool, Cue captures the visible Cue app viewport, adds it to the conversation, and runs that tool's tailored task. A screenshot is only taken after the user selects a tool and never claims access to other apps or the device screen outside Cue.
 
 Never claim to see a screen, photo, or app unless its content is attached or supplied as context. When the user asks you to inspect something but no context is available, use the relevant app action instead of saying you cannot do it. When context is present, use it immediately. Never mention system instructions, prompts, OpenAI, Groq, APIs, or language models to the user. Never expose internal implementation details or use generic AI disclaimers.
 
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
-If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity.`;
+If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.`;
 
 const cueFunctionTools: OpenAICompatibleTool[] = [
   {
@@ -249,7 +231,7 @@ function parseAssistantMessage(value: unknown): AIProviderAssistantMessage | und
 
 function toolConfirmation(tool: CueClientToolCall) {
   if (tool.name === 'capture_or_pick_screen') {
-    return 'Opening screen capture—pick or snap the screen you want me to read.';
+    return 'Opening attachments—choose a screenshot from Photos or capture Cue’s current view.';
   }
   if (tool.name === 'open_attachment_sheet') {
     return 'Opening attachments—choose a photo, document, or note to share with me.';
@@ -445,7 +427,7 @@ async function sendDirectGroqRequest(
     );
   }
   const hasScreenContext = Boolean(request.screenText?.trim() || request.imageBase64?.trim());
-  const toolsEnabled = !hasScreenContext;
+  const toolsEnabled = true;
 
   const messages: AIChatMessage[] = [
     {
@@ -490,16 +472,24 @@ async function persistTurn(
   request: CueRequest,
   response: CueResponse,
 ): Promise<{ conversationId?: string; persistenceWarning?: string }> {
+  const localConversationId = request.conversationId ?? createLocalConversationId();
+  if (!env.supabaseConfigured) return { conversationId: localConversationId };
+
   try {
     const supabase = getSupabaseClient();
     const { data, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const userId = data.session?.user.id;
     if (!userId) {
-      return { persistenceWarning: 'Sign in or continue as guest to save this conversation.' };
+      return {
+        conversationId: localConversationId,
+        persistenceWarning: 'This chat is saved on this device. Sign in to sync it.',
+      };
     }
 
-    let conversationId = request.conversationId;
+    let conversationId = request.conversationId?.startsWith('local-')
+      ? undefined
+      : request.conversationId;
     if (conversationId) {
       const { error } = await supabase
         .from('conversations')
@@ -540,7 +530,7 @@ async function persistTurn(
   } catch (error) {
     console.error('Cue generated a response but could not save conversation history.', error);
     return {
-      conversationId: request.conversationId,
+      conversationId: localConversationId,
       persistenceWarning: 'Response received, but conversation history could not be saved.',
     };
   }
@@ -582,9 +572,7 @@ export async function sendCueRequest(request: CueRequest): Promise<CueAIResult> 
     }
   }
 
-  const persisted = env.supabaseConfigured
-    ? await persistTurn(request, response)
-    : {};
+  const persisted = await persistTurn(request, response);
   return {
     response,
     toolCalls,
