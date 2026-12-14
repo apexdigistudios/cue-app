@@ -14,7 +14,14 @@ import {
 } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, SlideInLeft } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  FadeOutUp,
+  LinearTransition,
+  SlideInLeft,
+} from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
 import { env } from '@/config/env';
@@ -85,8 +92,12 @@ export function CueSideDrawer({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [recentChatsExpanded, setRecentChatsExpanded] = useState(false);
+  const [cueToolsExpanded, setCueToolsExpanded] = useState(false);
   const [error, setError] = useState('');
   const drawerWidth = Math.min(360, Math.min(width, 430));
+  const visibleConversations = recentChatsExpanded ? conversations : conversations.slice(0, 3);
+  const visibleTools = cueToolsExpanded ? cueTools : cueTools.slice(0, 4);
   useEffect(() => {
     if (!visible) return;
     let active = true;
@@ -269,10 +280,15 @@ export function CueSideDrawer({
                 {historyLoading ? <ActivityIndicator size="small" color={theme.textSecondary} /> : null}
               </View>
               {conversations.length ? (
-                conversations.map((conversation) => (
-                  <View
+                visibleConversations.map((conversation, index) => (
+                  <Animated.View
                     key={conversation.id}
-                    style={[styles.historyRow, { borderColor: theme.borderSubtle }]}>
+                    layout={LinearTransition.springify()
+                      .damping(tokens.springs.standard.damping)
+                      .stiffness(tokens.springs.standard.stiffness)}
+                    entering={index >= 3 ? FadeInDown.duration(180) : undefined}
+                    exiting={FadeOutUp.duration(130)}>
+                    <View style={[styles.historyRow, { borderColor: theme.borderSubtle }]}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Open conversation: ${conversation.title}`}
@@ -321,40 +337,96 @@ export function CueSideDrawer({
                         <Ionicons name="trash-outline" size={16} color={theme.textSecondary} />
                       </Pressable>
                     )}
-                  </View>
+                    </View>
+                  </Animated.View>
                 ))
               ) : (
                 <Text style={[styles.emptyHistory, { color: theme.textSecondary }]}>
                   {historyLoading ? 'Loading your chats…' : 'Your saved chats will appear here.'}
                 </Text>
               )}
+              {conversations.length > 3 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    recentChatsExpanded ? 'Show fewer recent chats' : 'Show more recent chats'
+                  }
+                  onPress={() => setRecentChatsExpanded((expanded) => !expanded)}
+                  style={styles.listToggle}>
+                  <Text style={[styles.listToggleText, { color: theme.textSecondary }]}>
+                    {recentChatsExpanded
+                      ? 'Show less'
+                      : `Show more (${conversations.length - 3})`}
+                  </Text>
+                  <Animated.View
+                    key={recentChatsExpanded ? 'recent-up' : 'recent-down'}
+                    entering={FadeIn.duration(140)}
+                    exiting={FadeOut.duration(100)}>
+                    <Ionicons
+                      name={recentChatsExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={15}
+                      color={theme.textSecondary}
+                    />
+                  </Animated.View>
+                </Pressable>
+              ) : null}
 
               <View style={styles.sectionHeader}>
                 <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Cue Tools</Text>
               </View>
               <View style={styles.toolsGrid}>
-                {cueTools.map((tool) => (
-                  <Pressable
+                {visibleTools.map((tool, index) => (
+                  <Animated.View
                     key={tool.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${tool.emoji} ${tool.title}`}
-                    disabled={busy}
-                    onPress={() => {
-                      onClose();
-                      onSelectTool(tool.id);
-                    }}
-                    style={[
-                      styles.toolButton,
-                      { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
-                      busy ? styles.disabled : null,
-                    ]}>
-                    <Text style={styles.toolEmoji}>{tool.emoji}</Text>
-                    <Text numberOfLines={1} style={[styles.toolTitle, { color: theme.textPrimary }]}>
-                      {tool.title}
-                    </Text>
-                  </Pressable>
+                    layout={LinearTransition.springify()
+                      .damping(tokens.springs.standard.damping)
+                      .stiffness(tokens.springs.standard.stiffness)}
+                    entering={index >= 4 ? FadeInDown.duration(180) : undefined}
+                    exiting={FadeOutUp.duration(130)}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${tool.emoji} ${tool.title}`}
+                      disabled={busy}
+                      onPress={() => {
+                        onClose();
+                        onSelectTool(tool.id);
+                      }}
+                      style={[
+                        styles.toolButton,
+                        { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+                        busy ? styles.disabled : null,
+                      ]}>
+                      <Text style={styles.toolEmoji}>{tool.emoji}</Text>
+                      <Text numberOfLines={1} style={[styles.toolTitle, { color: theme.textPrimary }]}>
+                        {tool.title}
+                      </Text>
+                    </Pressable>
+                  </Animated.View>
                 ))}
               </View>
+              {cueTools.length > 4 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    cueToolsExpanded ? 'Show fewer Cue tools' : 'Show more Cue tools'
+                  }
+                  onPress={() => setCueToolsExpanded((expanded) => !expanded)}
+                  style={styles.listToggle}>
+                  <Text style={[styles.listToggleText, { color: theme.textSecondary }]}>
+                    {cueToolsExpanded ? 'Show less' : `Show more (${cueTools.length - 4})`}
+                  </Text>
+                  <Animated.View
+                    key={cueToolsExpanded ? 'tools-up' : 'tools-down'}
+                    entering={FadeIn.duration(140)}
+                    exiting={FadeOut.duration(100)}>
+                    <Ionicons
+                      name={cueToolsExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={15}
+                      color={theme.textSecondary}
+                    />
+                  </Animated.View>
+                </Pressable>
+              ) : null}
               <Text style={[styles.toolHint, { color: theme.textSecondary }]}>
                 Tools analyze Cue&apos;s current view. Attach a screenshot from Photos to analyze
                 something in another app.
@@ -593,6 +665,19 @@ const styles = StyleSheet.create({
     paddingVertical: tokens.spacing.sm,
     fontFamily: tokens.typography.fontFamily.body,
     fontSize: tokens.typography.size.small,
+  },
+  listToggle: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm,
+    borderRadius: tokens.radius.pill,
+  },
+  listToggleText: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
   },
   toolsGrid: {
     gap: tokens.spacing.xs,

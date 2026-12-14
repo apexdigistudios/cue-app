@@ -24,6 +24,7 @@ type CueOrbProps = {
   mood?: CueOrbMood;
   size?: number;
   onPress?: () => void;
+  interactive?: boolean;
   opacity?: number;
   accessibilityLabel?: string;
 };
@@ -34,6 +35,7 @@ export function CueOrb({
   mood = 'idle',
   size = 184,
   onPress,
+  interactive = true,
   opacity = 1,
   accessibilityLabel = 'Cue, your AI assistant',
 }: CueOrbProps) {
@@ -207,18 +209,7 @@ export function CueOrb({
   const eyeWidth = Math.max(5, size * 0.052);
   const eyeHeight = Math.max(13, size * 0.15);
 
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      onPressIn={() => {
-        pressScale.value = withSpring(tokens.springs.buttonPressScale, SPRING);
-      }}
-      onPressOut={() => {
-        pressScale.value = withSpring(1, SPRING);
-      }}
-      style={[styles.hitArea, { width: size, height: size }]}>
+  const orbContent = (
       <Animated.View
         style={[
           styles.sphere,
@@ -344,6 +335,29 @@ export function CueOrb({
           />
         </LinearGradient>
       </Animated.View>
+  );
+
+  if (!interactive) {
+    return (
+      <View style={[styles.hitArea, { width: size, height: size }]}>
+        {orbContent}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      onPressIn={() => {
+        pressScale.value = withSpring(tokens.springs.buttonPressScale, SPRING);
+      }}
+      onPressOut={() => {
+        pressScale.value = withSpring(1, SPRING);
+      }}
+      style={[styles.hitArea, { width: size, height: size }]}>
+      {orbContent}
     </Pressable>
   );
 }

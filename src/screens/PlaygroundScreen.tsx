@@ -539,7 +539,12 @@ export default function PlaygroundScreen() {
                         accessibilityRole="button"
                         accessibilityLabel="Open Cue co-pilot"
                         onPress={() => setCopilotVisible(true)}>
-                        <CueOrb size={bubbleSize} mood={app ? 'curious' : 'idle'} accessibilityLabel="Cue floating bubble" />
+                        <CueOrb
+                          size={bubbleSize}
+                          mood={app ? 'curious' : 'idle'}
+                          interactive={false}
+                          accessibilityLabel="Cue floating bubble"
+                        />
                       </Pressable>
                     </Animated.View>
                   </GestureDetector>

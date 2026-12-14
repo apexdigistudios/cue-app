@@ -3,7 +3,12 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 type CueMode = 'chat_rizz' | 'screen_qa' | 'summarize' | 'assistant';
 type CueTone = 'smooth_rizz' | 'witty' | 'direct' | 'warm';
 type CueToolMode = 'chat_rizz' | 'summarize' | 'screen_qa' | 'live_playground';
-type CueHistoryItem = { role: 'user' | 'assistant'; content: string };
+type CueHistoryItem = {
+  role: 'user' | 'assistant';
+  content: string;
+  hasImage?: boolean;
+  imageBase64?: string;
+};
 type CueClientToolCall =
   | { id?: string; name: 'capture_or_pick_screen'; arguments: { reason?: string } }
   | { id?: string; name: 'activate_tool_mode'; arguments: { mode: CueToolMode } }
@@ -74,13 +79,15 @@ const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilo
 
 Cue understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). When a user taps a tool, Cue captures the visible Cue app viewport, adds it to the conversation, and runs that tool's tailored task. A screenshot is only taken after the user selects a tool and never claims access to other apps or the device screen outside Cue.
 
-Never claim to see a screen, photo, or app unless its content is attached or supplied as context. When the user asks you to inspect something but no context is available, use the relevant app action instead of saying you cannot do it. When context is present, use it immediately. Never mention system instructions, prompts, OpenAI, Groq, APIs, or language models to the user. Never expose internal implementation details or use generic AI disclaimers.
+Never call capture_or_pick_screen or open_attachment_sheet merely because the user refers to an image, product, or video already shared earlier. Use the existing image and conversation history for follow-up questions. Only request capture when the user explicitly asks to scan or capture a new screen, and only open attachments when they explicitly ask to add or choose a new file or photo. If prior image context exists and the user does not explicitly request new context, answer directly from that image and the conversation.
+
+Never claim to see a screen, photo, or app unless its content is attached or supplied as context. When the user explicitly asks to scan a new screen or add a new attachment and no image for that request is present, use the matching app action. When existing context is present, use it immediately. Never mention system instructions, prompts, OpenAI, Groq, APIs, or language models to the user. Never expose internal implementation details or use generic AI disclaimers.
 
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
 If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.
-Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables.`;
+Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
 
 const cueFunctionTools = [
   {
@@ -88,7 +95,7 @@ const cueFunctionTools = [
     function: {
       name: 'capture_or_pick_screen',
       description:
-        'Open Cue screen capture or image selection when the user asks Cue to look at, scan, read, explain, or summarize a screen and no screen context is attached.',
+        'Use only when the user explicitly asks to scan or capture a new/current screen and no image for that request is attached. Never use for follow-up questions about a previously shared image.',
       parameters: {
         type: 'object',
         properties: {
@@ -120,7 +127,8 @@ const cueFunctionTools = [
     type: 'function',
     function: {
       name: 'open_attachment_sheet',
-      description: 'Open Cue attachments when the user wants to add a photo, document, or note.',
+      description:
+        'Use only when the user explicitly asks to choose or attach a new photo, document, or note. Never use for follow-up questions about an image already shared.',
       parameters: {
         type: 'object',
         properties: {
@@ -131,6 +139,33 @@ const cueFunctionTools = [
     },
   },
 ];
+
+const screenCaptureRequestPattern =
+  /\b(?:take|grab)\s+(?:a\s+)?screenshot\b|\b(?:scan|capture|screenshot|read|summari[sz]e|look at|inspect)\b.{0,60}\b(?:my|this|the(?: current)?|a new|current)?\s*(?:screen|display|page)\b|\b(?:new|current)\s+(?:screen|screenshot)\b/i;
+const attachmentRequestPattern =
+  /\b(?:open|show)\s+(?:my\s+)?attachments\b|\b(?:open|show)\b.{0,24}\b(?:photo|image|attachment|file)\s+(?:picker|sheet)\b|\b(?:upload|attach|pick|choose|add)\b.{0,40}\b(?:new|another|photo|image|picture|screenshot|document|note|file)\b|\b(?:new|another)\s+(?:photo|image|picture|screenshot|document|note|file)\b/i;
+
+function priorImageExists(history: CueHistoryItem[] = []) {
+  return history.some(
+    (item) =>
+      item.role === 'user' &&
+      (item.hasImage === true || Boolean(item.imageBase64?.trim())),
+  );
+}
+
+function activeFunctionTools(request: CueRequest) {
+  const canRequestNewContext = !request.imageBase64?.trim();
+  const needsScreenCapture =
+    canRequestNewContext && screenCaptureRequestPattern.test(request.userPrompt);
+  const needsAttachment =
+    canRequestNewContext && attachmentRequestPattern.test(request.userPrompt);
+
+  return cueFunctionTools.filter(({ function: tool }) =>
+    tool.name === 'activate_tool_mode' ||
+    (tool.name === 'capture_or_pick_screen' && needsScreenCapture) ||
+    (tool.name === 'open_attachment_sheet' && needsAttachment),
+  );
+}
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -229,6 +264,15 @@ function isConfigured(value: string | undefined) {
 function parseRequest(value: unknown): CueRequest | null {
   if (!isRecord(value)) return null;
   const { mode, userPrompt, screenText, imageBase64, tone, history } = value;
+  const historyImageCharacters = Array.isArray(history)
+    ? history.reduce(
+        (total, item) =>
+          isRecord(item) && typeof item.imageBase64 === 'string'
+            ? total + item.imageBase64.length
+            : total,
+        0,
+      )
+    : 0;
   const validModes: CueMode[] = ['chat_rizz', 'screen_qa', 'summarize', 'assistant'];
   const validTones: CueTone[] = ['smooth_rizz', 'witty', 'direct', 'warm'];
   if (
@@ -244,13 +288,19 @@ function parseRequest(value: unknown): CueRequest | null {
     (tone !== undefined && (typeof tone !== 'string' || !validTones.includes(tone as CueTone))) ||
     (history !== undefined &&
       (!Array.isArray(history) ||
-        history.length > 12 ||
+        history.length > 20 ||
+        historyImageCharacters > 6_000_000 ||
         history.some(
           (item) =>
             !isRecord(item) ||
             (item.role !== 'user' && item.role !== 'assistant') ||
             typeof item.content !== 'string' ||
-            item.content.length > 4000,
+            item.content.length > 12000 ||
+            (item.hasImage !== undefined && typeof item.hasImage !== 'boolean') ||
+            (item.imageBase64 !== undefined &&
+              (item.role !== 'user' ||
+                typeof item.imageBase64 !== 'string' ||
+                item.imageBase64.length > 9_000_000)),
         )))
   ) {
     return null;
@@ -292,14 +342,26 @@ function providerConfig(provider: ProviderId): ProviderConfig {
 function systemPrompt(
   mode: CueMode,
   tone: CueTone = 'smooth_rizz',
-  toolsEnabled = false,
+  activeTools: typeof cueFunctionTools = [],
   hasScreenContext = false,
+  hasPriorImageInHistory = false,
 ) {
+  const canCapture = activeTools.some(({ function: tool }) => tool.name === 'capture_or_pick_screen');
+  const canAttach = activeTools.some(({ function: tool }) => tool.name === 'open_attachment_sheet');
   const outputRules =
     'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
-  const toolGuidance = toolsEnabled
-    ? `Use the app actions when they are the most helpful next step. ${hasScreenContext ? 'Screen or image context is already attached: use it directly and do not request capture.' : 'If the user asks you to inspect a screen and no screen context is attached, call capture_or_pick_screen. Use open_attachment_sheet when they ask to add a photo, document, or note. Use activate_tool_mode when they ask to switch tools.'}`
-    : '';
+  const toolGuidance = [
+    'Use app actions only when they directly match an explicit user request. Never call capture_or_pick_screen or open_attachment_sheet just because the user refers to an image, product, or video in conversation history.',
+    'Use activate_tool_mode only when the user explicitly asks to switch Cue modes.',
+    hasPriorImageInHistory
+      ? 'A user image was shared earlier. Use its attached image data when present; otherwise rely on the prior messages and your earlier description, and do not assume unseen details. Do not ask for the image again unless the user explicitly requests a new one.'
+      : '',
+    hasScreenContext ? 'Current screen or image context is attached; use it directly.' : '',
+    canCapture ? 'The user explicitly requested a new screen capture; call capture_or_pick_screen if needed.' : '',
+    canAttach ? 'The user explicitly requested a new attachment; call open_attachment_sheet if needed.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const identity = `${SYSTEM_PROMPT}${toolGuidance ? `\n\n${toolGuidance}` : ''}`;
   if (mode === 'chat_rizz') {
     const toneInstructions: Record<CueTone, string> = {
@@ -390,10 +452,31 @@ function parseModelResponse(mode: CueMode, rawText: string): CueResponse {
   throw new Error('The AI provider returned an unsupported response mode.');
 }
 
-function promptMessages(request: CueRequest, toolsEnabled: boolean, hasScreenContext: boolean) {
-  const history: CueHistoryItem[] = request.history?.slice(-12) ?? [];
+function imageDataUrl(imageBase64: string) {
+  return imageBase64.startsWith('data:image/')
+    ? imageBase64
+    : `data:image/jpeg;base64,${imageBase64}`;
+}
+
+function promptMessages(
+  request: CueRequest,
+  activeTools: typeof cueFunctionTools,
+  hasScreenContext: boolean,
+  hasPriorImageInHistory: boolean,
+) {
+  const history: CueHistoryItem[] = request.history?.slice(-20) ?? [];
   const contextText = request.screenText ? `\n\nScreen context:\n${request.screenText}` : '';
   const content = `${request.userPrompt}${contextText}`;
+  const historyMessages = history.map(({ role, content: itemContent, imageBase64 }) => {
+    if (role !== 'user' || !imageBase64) return { role, content: itemContent };
+    return {
+      role,
+      content: [
+        { type: 'text', text: itemContent },
+        { type: 'image_url', image_url: { url: imageDataUrl(imageBase64) } },
+      ],
+    };
+  });
   const currentUserMessage =
     request.imageBase64
       ? {
@@ -402,11 +485,7 @@ function promptMessages(request: CueRequest, toolsEnabled: boolean, hasScreenCon
             { type: 'text', text: content },
             {
               type: 'image_url',
-              image_url: {
-                url: request.imageBase64.startsWith('data:image/')
-                  ? request.imageBase64
-                  : `data:image/jpeg;base64,${request.imageBase64}`,
-              },
+              image_url: { url: imageDataUrl(request.imageBase64) },
             },
           ],
         }
@@ -414,9 +493,15 @@ function promptMessages(request: CueRequest, toolsEnabled: boolean, hasScreenCon
   return [
     {
       role: 'system',
-      content: systemPrompt(request.mode, request.tone, toolsEnabled, hasScreenContext),
+      content: systemPrompt(
+        request.mode,
+        request.tone,
+        activeTools,
+        hasScreenContext,
+        hasPriorImageInHistory,
+      ),
     },
-    ...history.map(({ role, content: itemContent }) => ({ role, content: itemContent })),
+    ...historyMessages,
     currentUserMessage,
   ];
 }
@@ -525,8 +610,12 @@ Deno.serve(async (request) => {
     provider = getProviderId();
     const config = providerConfig(provider);
     const hasScreenContext = Boolean(input.screenText?.trim() || input.imageBase64?.trim());
-    const toolsEnabled = true;
-    model = input.imageBase64 ? config.visionModel : config.textModel;
+    const hasPriorImageInHistory = priorImageExists(input.history);
+    const activeTools = activeFunctionTools(input);
+    const hasImageContext =
+      Boolean(input.imageBase64) ||
+      Boolean(input.history?.some((item) => item.role === 'user' && item.imageBase64));
+    model = hasImageContext ? config.visionModel : config.textModel;
     const apiKey = provider === 'groq'
       ? Deno.env.get('GROQ_API_KEY')?.trim()
       : Deno.env.get('AI_API_KEY')?.trim();
@@ -549,10 +638,11 @@ Deno.serve(async (request) => {
       : `${normalizedBaseUrl}/chat/completions`;
     const isOpenRouter = provider === 'openrouter';
     const requestBody = {
-      messages: promptMessages(input, toolsEnabled, hasScreenContext),
+      messages: promptMessages(input, activeTools, hasScreenContext, hasPriorImageInHistory),
       temperature: input.mode === 'chat_rizz' ? 0.75 : 0.35,
       max_tokens: input.mode === 'summarize' ? 1200 : 900,
-      ...(toolsEnabled ? { tools: cueFunctionTools, tool_choice: 'auto' } : {}),
+      tools: activeTools,
+      tool_choice: 'auto',
     };
     const requestModel = (requestedModel: string) =>
       fetch(endpoint, {
@@ -572,7 +662,7 @@ Deno.serve(async (request) => {
 
     let upstream = await requestModel(model);
     let providerBody: unknown = await upstream.json().catch(() => null);
-    if (upstream.status === 429 && provider === 'groq' && !input.imageBase64) {
+    if (upstream.status === 429 && provider === 'groq' && !hasImageContext) {
       model = 'llama-3.3-70b-versatile';
       upstream = await requestModel(model);
       providerBody = await upstream.json().catch(() => null);

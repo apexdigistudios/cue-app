@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -80,6 +81,34 @@ function responseText(response: CueResponse) {
     return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Cue’s tip:** ${response.tip}`;
   }
   return response.answer;
+}
+
+function createHistory(messages: ChatMessage[]): CueHistoryItem[] {
+  const recentMessages = messages.slice(-20);
+  const imageMessages = new Set<string>();
+  let retainedImageCharacters = 0;
+  for (let index = recentMessages.length - 1; index >= 0; index -= 1) {
+    const message = recentMessages[index];
+    if (
+      message.role !== 'user' ||
+      !message.imageBase64 ||
+      retainedImageCharacters + message.imageBase64.length > 6_000_000
+    ) {
+      continue;
+    }
+    imageMessages.add(message.id);
+    retainedImageCharacters += message.imageBase64.length;
+  }
+  return recentMessages.map((message) => ({
+    role: message.role,
+    content: message.content,
+    ...(message.hasImage || message.imageUri || message.imageBase64
+      ? { hasImage: true }
+      : {}),
+    ...(imageMessages.has(message.id) && message.imageBase64
+      ? { imageBase64: message.imageBase64 }
+      : {}),
+  }));
 }
 
 export default function HomeScreen() {
@@ -163,12 +192,13 @@ export default function HomeScreen() {
         ? 'screen_qa'
         : activeMode ?? 'assistant');
 
-    const history: CueHistoryItem[] = messages.map(({ role, content }) => ({ role, content }));
+    const history = createHistory(messages);
     const userMessage: ChatMessage = {
       id: createMessageId(),
       role: 'user',
       content: submittedPrompt,
       ...(image ? { imageUri: image.uri } : {}),
+      ...(image ? { imageBase64: image.base64, hasImage: true } : {}),
       createdAt: new Date(),
     };
     const requestId = ++requestSequence.current;
@@ -213,6 +243,9 @@ export default function HomeScreen() {
             content: message.content,
             createdAt: message.createdAt.toISOString(),
             ...(message.imageUri ? { imageUri: message.imageUri } : {}),
+            ...(message.hasImage || message.imageUri || message.imageBase64
+              ? { hasImage: true }
+              : {}),
             ...(message.thinkingDurationSeconds !== undefined
               ? { thinkingDurationSeconds: message.thinkingDurationSeconds }
               : {}),
@@ -445,7 +478,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={[styles.actionsRow, { columnGap: actionGap }]}>
                   {quickActions.map((action) => (
-                    <PressableCard
+                    <Pressable
                       key={action.label}
                       accessibilityRole="button"
                       accessibilityLabel={action.label}
@@ -454,13 +487,9 @@ export default function HomeScreen() {
                         if (action.tool) void runTool(action.tool);
                         else setDrawerVisible(true);
                       }}
-                      style={[
+                      style={({ pressed }) => [
                         styles.actionItem,
-                        {
-                          width: actionWidth,
-                          backgroundColor: theme.surface,
-                          borderColor: theme.borderSubtle,
-                        },
+                        { width: actionWidth, opacity: pressed ? 0.62 : 1 },
                       ]}>
                       <View style={styles.actionInner}>
                         <Text style={styles.actionEmoji}>{action.emoji}</Text>
@@ -470,7 +499,7 @@ export default function HomeScreen() {
                           {action.label}
                         </Text>
                       </View>
-                    </PressableCard>
+                    </Pressable>
                   ))}
                 </View>
               </Animated.View>
@@ -628,15 +657,14 @@ const styles = StyleSheet.create({
   actionItem: {
     minWidth: 0,
     flexShrink: 1,
-    borderWidth: tokens.spacing.hairline,
-    borderRadius: tokens.radius.pill,
-    borderCurve: 'continuous',
+    minHeight: 55,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionInner: {
-    flex: 1,
     alignItems: 'center',
     gap: 7,
-    paddingVertical: 8,
+    paddingVertical: 5,
   },
   actionLabel: {
     minHeight: 26,

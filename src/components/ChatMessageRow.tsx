@@ -12,6 +12,8 @@ export type ChatMessage = {
   role: 'user' | 'assistant';
   content: string;
   imageUri?: string;
+  imageBase64?: string;
+  hasImage?: boolean;
   thinkingDurationSeconds?: number;
   createdAt: Date;
 };

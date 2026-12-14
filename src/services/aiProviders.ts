@@ -13,6 +13,7 @@ export type AIProviderConfig = {
 export type AIChatMessage = {
   role: 'system' | 'user' | 'assistant';
   content: string;
+  imageBase64?: string;
 };
 
 export type AIProviderToolCall = {
@@ -177,9 +178,16 @@ export async function callOpenAICompatibleChat(
     );
   }
 
+  const hasImageContext =
+    Boolean(payload.imageBase64) ||
+    payload.messages.some((message) => message.role === 'user' && message.imageBase64);
+  const lastMessageIndex = payload.messages.length - 1;
   const messages = payload.messages.map((message, index) => {
-    if (!payload.imageBase64 || message.role !== 'user' || index !== payload.messages.length - 1) {
-      return message;
+    const imageBase64 =
+      message.imageBase64 ??
+      (message.role === 'user' && index === lastMessageIndex ? payload.imageBase64 : undefined);
+    if (!imageBase64 || message.role !== 'user') {
+      return { role: message.role, content: message.content };
     }
     return {
       role: message.role,
@@ -187,7 +195,7 @@ export async function callOpenAICompatibleChat(
         { type: 'text', text: message.content },
         {
           type: 'image_url',
-          image_url: { url: imageDataUrl(payload.imageBase64) },
+          image_url: { url: imageDataUrl(imageBase64) },
         },
       ],
     };
@@ -232,7 +240,7 @@ export async function callOpenAICompatibleChat(
     if (
       response.status === 429 &&
       config.name === 'Groq' &&
-      !payload.imageBase64 &&
+      !hasImageContext &&
       payload.model !== GROQ_TEXT_FALLBACK_MODEL
     ) {
       return callOpenAICompatibleChat(config, {

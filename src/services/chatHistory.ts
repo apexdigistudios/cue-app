@@ -12,6 +12,7 @@ export type StoredChatMessage = {
   content: string;
   createdAt: string;
   imageUri?: string;
+  hasImage?: boolean;
   thinkingDurationSeconds?: number;
 };
 
@@ -39,6 +40,7 @@ function isStoredMessage(value: unknown): value is StoredChatMessage {
     typeof value.content === 'string' &&
     typeof value.createdAt === 'string' &&
     (value.imageUri === undefined || typeof value.imageUri === 'string') &&
+    (value.hasImage === undefined || typeof value.hasImage === 'boolean') &&
     (value.thinkingDurationSeconds === undefined ||
       typeof value.thinkingDurationSeconds === 'number')
   );
@@ -152,7 +154,7 @@ export async function loadCueConversation(id: string): Promise<StoredCueConversa
 
   const { data: messages, error: messagesError } = await supabase
     .from('messages')
-    .select('id, role, content, created_at')
+    .select('id, role, content, created_at, metadata')
     .eq('conversation_id', id)
     .order('created_at', { ascending: true });
   if (messagesError) throw messagesError;
@@ -171,6 +173,9 @@ export async function loadCueConversation(id: string): Promise<StoredCueConversa
               role: message.role,
               content: message.content,
               createdAt: message.created_at,
+              ...(isRecord(message.metadata) && message.metadata.hasImage === true
+                ? { hasImage: true }
+                : {}),
             },
           ]
         : [],
