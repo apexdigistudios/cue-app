@@ -52,6 +52,9 @@ export const tokens = {
       scenePlaySurface: 'rgba(255,255,255,0.22)',
       sceneCaption: 'rgba(255,255,255,0.82)',
       sceneGradient: ['#090909', '#333333', '#777777', '#BDBDBD'],
+      cosmicGlow: 'rgba(59,130,246,0.20)',
+      cosmicStar: 'rgba(147,197,253,0.76)',
+      cosmicFade: 'rgba(59,130,246,0)',
     },
   },
   ai: {

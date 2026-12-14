@@ -1,182 +1,320 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useState, type ComponentProps } from 'react';
+import { captureRef } from 'react-native-view-shot';
+import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
+import { useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
-import CueBottomModal from '@/components/CueBottomModal';
-import { CueEdgeOrb } from '@/components/CueEdgeOrb';
+import { CueOrb } from '@/components/CueOrb';
+import { RichMessageContent } from '@/components/RichMessageContent';
+import { getCueErrorMessage } from '@/services/serviceErrors';
+import { sendCueRequest, type CueResponse } from '@/services/aiService';
+import { cueTools, type CueToolId } from '@/tools';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
-type ScenarioId = 'chat' | 'movie' | 'reading';
-type CueContext = 'chat' | 'movie' | 'reading' | 'image' | 'general';
-type Scenario = {
-  id: ScenarioId;
+type DemoAppId =
+  | 'messages'
+  | 'gistme'
+  | 'safari'
+  | 'mail'
+  | 'instagram'
+  | 'notes'
+  | 'maps'
+  | 'settings';
+
+type DemoApp = {
+  id: DemoAppId;
+  name: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  context: string;
   title: string;
-  context: CueContext;
-  screenText: string;
-  icon: IconName;
-  label: string;
+  body: string;
 };
 
-const scenarios: Scenario[] = [
+const demoApps: DemoApp[] = [
   {
-    id: 'chat',
-    title: 'A conversation',
-    context: 'chat',
-    screenText:
-      'Chat with Maya. Message: “You said you know a place with the best late-night noodles 👀”. Reply: “I might have mentioned that...”. New message: “So when are you taking me?”',
-    icon: 'chatbubble-ellipses-outline',
-    label: 'CHAT',
+    id: 'messages',
+    name: 'Messages',
+    icon: 'chatbubble-ellipses',
+    context: 'Group chat with Maya and Jordan. Maya writes: “We should do something spontaneous this weekend.” Jordan says: “I’m in, but someone else has to pick the plan this time 😅”.',
+    title: 'Weekend plans',
+    body: 'Maya: We should do something spontaneous this weekend.\n\nJordan: I’m in, but someone else has to pick the plan this time 😅\n\nMaya: Cue, you’re usually good at this. Any ideas?',
   },
   {
-    id: 'movie',
-    title: 'A movie scene',
-    context: 'movie',
-    screenText:
-      'A movie scene titled The Last Light, scene 04 at 01:28:16. A quiet moment before the storm, with a moon over a dark mountain landscape.',
-    icon: 'film-outline',
-    label: 'VIDEO',
+    id: 'gistme',
+    name: 'GistMe',
+    icon: 'people',
+    context: 'Campus community post by Riley Chen: “The student garden is looking for volunteers this Saturday, 9am–noon. Tools and lunch provided. Sign up by Thursday so we can plan beds and supplies.”',
+    title: 'Campus community',
+    body: 'Riley Chen · 12 min ago\n\nThe student garden is looking for volunteers this Saturday, 9am–noon. Tools and lunch provided. Sign up by Thursday so we can plan beds and supplies.\n\n💚 28 likes   💬 6 comments',
   },
   {
-    id: 'reading',
-    title: 'A story in progress',
-    context: 'reading',
-    screenText:
-      'Chapter 08, The Turning Point, from A Map of Quiet Things. A character expected a clear choice but instead made a small adjustment, one step to the left, while listening to rain. By morning the street had dried, but the decision remained.',
-    icon: 'book-outline',
-    label: 'READING',
+    id: 'safari',
+    name: 'Safari / News',
+    icon: 'compass',
+    context: 'News article: “Cities are rethinking street trees as summer heat records continue. Researchers found that shaded blocks can be several degrees cooler, but benefits vary with canopy coverage, pavement, and building shape. The report recommends prioritizing neighborhoods with the least existing shade.”',
+    title: 'Why cities are planting for shade',
+    body: 'A new urban climate report finds that blocks with mature tree cover can feel several degrees cooler during heat waves. Researchers say the effect depends on canopy coverage, pavement, and nearby buildings.\n\nThe report recommends prioritizing neighborhoods with the least existing shade, where residents face the greatest heat exposure.',
+  },
+  {
+    id: 'mail',
+    name: 'Mail',
+    icon: 'mail',
+    context: 'Email from profesora Elena García in Spanish: “Hola, la reunión del proyecto se ha cambiado al jueves a las diez. Por favor, envía el borrador antes del miércoles por la tarde. Si necesitas más tiempo, avísame hoy.”',
+    title: 'Reunión del proyecto',
+    body: 'De: Elena García\n\nHola, la reunión del proyecto se ha cambiado al jueves a las diez. Por favor, envía el borrador antes del miércoles por la tarde. Si necesitas más tiempo, avísame hoy.\n\nGracias,\nElena',
+  },
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    icon: 'camera',
+    context: 'Instagram post showing a weekend coastal trail, with a caption: “Took the long way back. Worth every step. 🌊”.',
+    title: 'Coastal weekend',
+    body: 'Weekend photo · @alexmiles\n\n“Took the long way back. Worth every step. 🌊”\n\nA bright coastal trail with ocean views, rocky shoreline, and late-afternoon light.',
+  },
+  {
+    id: 'notes',
+    name: 'Notes',
+    icon: 'document-text',
+    context: 'Meeting notes: launch checklist includes finish onboarding copy, test email sign-in, review mobile screenshots, and send the beta invite Friday. Priya owns onboarding copy; Sam tests sign-in; due dates are not assigned for the review items.',
+    title: 'Beta launch checklist',
+    body: '• Finish onboarding copy — Priya\n• Test email sign-in — Sam\n• Review mobile screenshots\n• Send beta invite Friday',
+  },
+  {
+    id: 'maps',
+    name: 'Maps',
+    icon: 'map',
+    context: 'Map view of a downtown area with a pinned destination named Juniper Cafe, 18 minutes away by walking. A riverside path is marked as a route option.',
+    title: 'Juniper Cafe',
+    body: '18 min · Walk\n\nA riverside path is available and avoids the busiest downtown blocks.',
+  },
+  {
+    id: 'settings',
+    name: 'Settings',
+    icon: 'settings',
+    context: 'Phone settings screen listing Wi-Fi connected, notifications enabled, display brightness at 65%, and battery at 72%.',
+    title: 'Settings',
+    body: 'Wi-Fi · Connected\nNotifications · Enabled\nDisplay brightness · 65%\nBattery · 72%',
   },
 ];
 
-function ChatMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] }) {
-  return (
-    <View style={styles.chatMock}>
-      <View style={[styles.chatHeader, { borderBottomColor: theme.borderSubtle }]}>
-        <View style={[styles.avatar, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.avatarText, { color: theme.textPrimary }]}>M</Text>
-        </View>
-        <View>
-          <Text style={[styles.contactName, { color: theme.textPrimary }]}>Maya</Text>
-          <Text style={[styles.contactStatus, { color: theme.success }]}>online now</Text>
-        </View>
-        <Ionicons name="ellipsis-horizontal" size={19} color={theme.textSecondary} />
-      </View>
-      <Text style={[styles.chatTime, { color: theme.textSecondary }]}>TODAY · 8:42 PM</Text>
-      <View style={[styles.message, styles.incoming, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.messageText, { color: theme.textPrimary }]}>
-          You said you know a place with the best late-night noodles 👀
-        </Text>
-      </View>
-      <View
-        style={[
-          styles.message,
-          styles.outgoing,
-          { backgroundColor: theme.surfacePressed },
-        ]}>
-        <Text style={[styles.messageText, { color: theme.textPrimary }]}>
-          I might have mentioned that...
-        </Text>
-      </View>
-      <View style={[styles.message, styles.incoming, { backgroundColor: theme.surface }]}>
-        <Text style={[styles.messageText, { color: theme.textPrimary }]}>
-          So when are you taking me?
-        </Text>
-      </View>
-      <Text style={[styles.chatHint, { color: theme.textSecondary }]}>
-        Cue can help you find a reply that feels like you.
-      </Text>
-    </View>
-  );
+const dockApps: DemoAppId[] = ['messages', 'safari', 'mail', 'notes'];
+const spring = { damping: 20, stiffness: 260, mass: 0.8 };
+
+function formatResponse(response: CueResponse) {
+  if (response.mode === 'summarize') {
+    return `## TL;DR\n${response.tldr}\n\n## Key takeaways\n${response.bullets.map((item) => `- ${item}`).join('\n')}`;
+  }
+  if (response.mode === 'chat_rizz') {
+    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Cue’s tip:** ${response.tip}`;
+  }
+  return response.answer;
 }
 
-function MovieMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] }) {
-  return (
-    <View style={styles.movieMock}>
-      <LinearGradient
-        colors={tokens.colors.effects.sceneGradient}
-        locations={[0, 0.42, 0.78, 1]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.movieFrame}>
-        <View style={styles.moon} />
-        <View style={[styles.mountain, styles.mountainFar]} />
-        <View style={[styles.mountain, styles.mountainNear]} />
-        <View style={styles.movieCaption}>
-          <View style={styles.playCircle}>
-            <Ionicons name="play" size={16} color={tokens.ai.onAccent} />
-          </View>
-          <Text style={styles.movieCaptionText}>A QUIET MOMENT BEFORE THE STORM</Text>
-        </View>
-      </LinearGradient>
-      <View style={styles.movieMeta}>
-        <View style={styles.movieLineGroup}>
-          <Text style={[styles.movieTitle, { color: theme.textPrimary }]}>The Last Light</Text>
-          <Text style={[styles.movieSubtitle, { color: theme.textSecondary }]}>
-            Scene 04 · 01:28:16
+function DemoAppBody({
+  app,
+  theme,
+}: {
+  app: DemoApp;
+  theme: ReturnType<typeof useCueTheme>['theme'];
+}) {
+  if (app.id === 'messages') {
+    return (
+      <View style={styles.chatContent}>
+        <Text style={[styles.phoneTimestamp, { color: theme.textSecondary }]}>TODAY 4:12 PM</Text>
+        <View style={[styles.chatBubble, styles.incomingBubble, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>
+            We should do something spontaneous this weekend.
           </Text>
         </View>
-        <Ionicons name="volume-medium-outline" size={18} color={theme.textSecondary} />
+        <View style={[styles.chatBubble, styles.incomingBubble, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>
+            I’m in, but someone else has to pick the plan this time 😅
+          </Text>
+        </View>
+        <View style={[styles.chatBubble, styles.incomingBubble, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>
+            Cue, you’re usually good at this. Any ideas?
+          </Text>
+        </View>
+        <View style={styles.fakeMessageInput}>
+          <Ionicons name="add-circle" size={24} color={theme.textSecondary} />
+          <Text style={[styles.phoneBody, { color: theme.textPlaceholder }]}>iMessage</Text>
+          <Ionicons name="mic" size={18} color={theme.textSecondary} />
+        </View>
       </View>
-      <View style={[styles.progressTrack, { backgroundColor: theme.borderSubtle }]}>
-        <View style={[styles.progressFill, { backgroundColor: theme.textPrimary }]} />
-      </View>
-      <Text style={[styles.movieHint, { color: theme.textSecondary }]}>
-        Ask Cue about the scene, a detail, or what happens next.
-      </Text>
-    </View>
-  );
-}
+    );
+  }
 
-function ReadingMock({ theme }: { theme: ReturnType<typeof useCueTheme>['theme'] }) {
+  if (app.id === 'safari') {
+    return (
+      <View style={styles.articleContent}>
+        <Text style={[styles.articleSource, { color: theme.accentPrimary }]}>THE DAILY BRIEF</Text>
+        <Text style={[styles.articleTitle, { color: theme.textPrimary }]}>{app.title}</Text>
+        <Text style={[styles.articleByline, { color: theme.textSecondary }]}>
+          CLIMATE · 6 MIN READ · 4:02 PM
+        </Text>
+        <View style={[styles.articleImage, { backgroundColor: theme.surface }]}>
+          <Ionicons name="leaf" size={56} color={theme.accentPrimary} />
+          <Text style={[styles.articleImageCaption, { color: theme.textSecondary }]}>
+            SHADE CHANGES THE CITY
+          </Text>
+        </View>
+        <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>{app.body}</Text>
+      </View>
+    );
+  }
+
+  if (app.id === 'mail') {
+    return (
+      <View style={styles.mailContent}>
+        <Text style={[styles.mailSubject, { color: theme.textPrimary }]}>{app.title}</Text>
+        <Text style={[styles.phoneMeta, { color: theme.textSecondary }]}>
+          Elena García · to me · 3:52 PM
+        </Text>
+        <View style={[styles.mailDivider, { backgroundColor: theme.borderSubtle }]} />
+        <Text style={[styles.phoneBody, styles.mailBody, { color: theme.textPrimary }]}>
+          {app.body}
+        </Text>
+        <Pressable style={[styles.mailReply, { backgroundColor: theme.surface }]}>
+          <Ionicons name="arrow-undo-outline" size={18} color={theme.textSecondary} />
+          <Text style={[styles.phoneMeta, { color: theme.textSecondary }]}>Reply</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
-    <View style={[styles.readingMock, { backgroundColor: theme.surface }]}>
-      <Text style={[styles.readingKicker, { color: theme.accentPrimary }]}>
-        CHAPTER 08 · THE TURNING POINT
-      </Text>
-      <Text style={[styles.readingTitle, { color: theme.textPrimary }]}>
-        The shape of a small decision
-      </Text>
-      <Text style={[styles.readingByline, { color: theme.textSecondary }]}>
-        FROM “A MAP OF QUIET THINGS”
-      </Text>
-      <Text style={[styles.readingBody, { color: theme.textPrimary }]}>
-        {'She had expected the choice to announce itself: a clear before and after, a door swinging open. Instead, it arrived as a small adjustment. One step to the left. A pause long enough to hear the rain change its mind.'}
-      </Text>
-      <Text style={[styles.readingBody, { color: theme.textPrimary }]}>
-        {'By morning, the street had dried. The decision remained.'}
-      </Text>
-      <View style={[styles.readingRule, { backgroundColor: theme.borderSubtle }]} />
-      <Text style={[styles.readingHint, { color: theme.textSecondary }]}>
-        Cue can explain a passage or pull out the main idea.
-      </Text>
+    <View style={styles.genericAppContent}>
+      <View style={[styles.genericAppCard, { backgroundColor: theme.surface }]}>
+        <Text style={[styles.appTitle, { color: theme.textPrimary }]}>{app.title}</Text>
+        <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>{app.body}</Text>
+      </View>
+      {app.id === 'gistme' ? (
+        <View style={[styles.socialActions, { borderColor: theme.borderSubtle }]}>
+          <Text style={[styles.phoneMeta, { color: theme.textSecondary }]}>♥ 28 likes</Text>
+          <Text style={[styles.phoneMeta, { color: theme.textSecondary }]}>6 comments</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 export default function PlaygroundScreen() {
-  const { theme, edgeOrbEnabled, setEdgeOrbEnabled } = useCueTheme();
-  const [scenarioId, setScenarioId] = useState<ScenarioId>('chat');
-  const [modalVisible, setModalVisible] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const scenario = scenarios.find((item) => item.id === scenarioId) ?? scenarios[0];
+  const { theme } = useCueTheme();
+  const { width, height } = useWindowDimensions();
+  const phoneWidth = Math.min(370, width - 32);
+  const phoneHeight = Math.min(phoneWidth * 2.12, height - 122);
+  const displayWidth = phoneWidth - 14;
+  const displayHeight = phoneHeight - 14;
+  const phoneScreenRef = useRef<ComponentRef<typeof View> | null>(null);
+  const [activeAppId, setActiveAppId] = useState<DemoAppId | 'home'>('home');
+  const [copilotVisible, setCopilotVisible] = useState(false);
+  const [response, setResponse] = useState<string>();
+  const [activeTool, setActiveTool] = useState<CueToolId>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const app = demoApps.find((item) => item.id === activeAppId);
+  const bubbleSize = 48;
+  const bubbleX = useSharedValue(displayWidth - bubbleSize - 7);
+  const bubbleY = useSharedValue(displayHeight * 0.53);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
 
-  const setOrbEnabled = (enabled: boolean) => {
-    setSaveError(null);
-    void setEdgeOrbEnabled(enabled).catch((error: unknown) => {
-      setSaveError(error instanceof Error ? error.message : 'Could not save Edge Orb settings.');
-    });
+  const drag = usePanGesture({
+    minDistance: 6,
+    runOnJS: false,
+    onActivate: () => {
+      'worklet';
+      startX.value = bubbleX.value;
+      startY.value = bubbleY.value;
+    },
+    onUpdate: (event) => {
+      'worklet';
+      bubbleX.value = Math.max(
+        0,
+        Math.min(displayWidth - bubbleSize, startX.value + event.translationX),
+      );
+      bubbleY.value = Math.max(
+        48,
+        Math.min(displayHeight - bubbleSize - 20, startY.value + event.translationY),
+      );
+    },
+    onDeactivate: () => {
+      'worklet';
+      bubbleX.value = withSpring(
+        bubbleX.value < displayWidth / 2 ? 7 : displayWidth - bubbleSize - 7,
+        spring,
+      );
+      bubbleY.value = withSpring(
+        Math.max(48, Math.min(displayHeight - bubbleSize - 20, bubbleY.value)),
+        spring,
+      );
+    },
+  });
+
+  const bubblePosition = useAnimatedStyle(() => ({
+    transform: [{ translateX: bubbleX.value }, { translateY: bubbleY.value }],
+  }));
+
+  const runTool = async (toolId: CueToolId) => {
+    if (busy) return;
+    const tool = cueTools.find((item) => item.id === toolId);
+    if (!tool) return;
+    setBusy(true);
+    setError('');
+    setResponse(undefined);
+    setActiveTool(toolId);
+    try {
+      const viewport = phoneScreenRef.current;
+      if (!viewport) throw new Error('The iPhone preview is not ready to capture yet.');
+      const imageBase64 = await captureRef(viewport, {
+        format: 'jpg',
+        quality: 0.72,
+        result: 'data-uri',
+      });
+      if (!imageBase64.startsWith('data:image/')) {
+        throw new Error('Cue could not capture the simulated iPhone screen.');
+      }
+      const result = await sendCueRequest({
+        mode: tool.mode,
+        userPrompt: tool.prompt,
+        screenText:
+          app?.context ??
+          'Simulated iPhone home screen with the time and weather widget, app grid, and dock.',
+        imageBase64,
+      });
+      setResponse(formatResponse(result.response));
+    } catch (cause: unknown) {
+      setError(getCueErrorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openApp = (id: DemoAppId) => {
+    setActiveAppId(id);
+    setCopilotVisible(false);
+    setResponse(undefined);
+    setError('');
   };
 
   return (
@@ -187,523 +325,489 @@ export default function PlaygroundScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={() => router.back()}
-            style={[styles.backButton, { backgroundColor: theme.surface }]}>
-            <Ionicons name="chevron-back" size={21} color={theme.textPrimary} />
+            style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
+            <Ionicons name="chevron-back" size={20} color={theme.textPrimary} />
           </Pressable>
           <View style={styles.headerCopy}>
-            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Screen Playground</Text>
+            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>iPhone Playground</Text>
             <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-              Try Cue over a screen
+              Try Cue on a simulated screen
             </Text>
           </View>
-          <View style={styles.headerSpacer} />
         </View>
-
-        <View style={styles.scenarioSelector}>
-          {scenarios.map((item) => {
-            const selected = item.id === scenarioId;
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setScenarioId(item.id);
-                  setModalVisible(false);
-                }}
-                style={[
-                  styles.scenarioButton,
-                  {
-                    backgroundColor: selected ? theme.surfaceElevated : theme.surface,
-                    borderColor: selected ? theme.accentPrimary : theme.borderSubtle,
-                  },
-                ]}>
-                <Ionicons
-                  name={item.icon}
-                  size={15}
-                  color={selected ? theme.accentPrimary : theme.textSecondary}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.scenarioButtonText,
-                    { color: selected ? theme.textPrimary : theme.textSecondary },
-                  ]}>
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.screenContent}
-          showsVerticalScrollIndicator={false}>
-          <View style={styles.contextHeading}>
-            <View>
-              <Text style={[styles.contextKicker, { color: theme.accentPrimary }]}>
-                LIVE CONTEXT PREVIEW
-              </Text>
-              <Text style={[styles.contextTitle, { color: theme.textPrimary }]}>
-                {scenario.title}
-              </Text>
-            </View>
-            <View style={[styles.liveBadge, { backgroundColor: theme.surfaceElevated }]}>
-              <View style={[styles.liveDot, { backgroundColor: theme.success }]} />
-              <Text style={[styles.liveText, { color: theme.textSecondary }]}>DEMO</Text>
-            </View>
-          </View>
-
+        <View style={styles.phoneStage}>
           <View
             style={[
-              styles.mockScreen,
-              { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+              styles.deviceFrame,
+              {
+                width: phoneWidth,
+                height: phoneHeight,
+                backgroundColor: theme.surfacePressed,
+                borderColor: theme.borderSubtle,
+              },
             ]}>
-            {scenarioId === 'chat' ? (
-              <ChatMock theme={theme} />
-            ) : scenarioId === 'movie' ? (
-              <MovieMock theme={theme} />
-            ) : (
-              <ReadingMock theme={theme} />
-            )}
-          </View>
-
-          <View style={[styles.contextTip, { backgroundColor: theme.surface }]}>
-            <Ionicons name="sparkles-outline" size={17} color={theme.accentPrimary} />
-            <Text style={[styles.contextTipText, { color: theme.textSecondary }]}>
-              Tap the glass orb at the screen edge to ask Cue about this example.
-            </Text>
-          </View>
-
-          {!edgeOrbEnabled ? (
-            <View
-              style={[
-                styles.permissionCard,
-                { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
-              ]}>
-              <View style={styles.permissionCopy}>
-                <Text style={[styles.permissionTitle, { color: theme.textPrimary }]}>
-                  Enable Edge Orb for this demo
-                </Text>
-                <Text style={[styles.permissionDescription, { color: theme.textSecondary }]}>
-                  This only saves your preview preference.
-                </Text>
+            <View style={[styles.phoneBezel, { backgroundColor: theme.background }]}>
+              <View
+                ref={phoneScreenRef}
+                collapsable={false}
+                style={[styles.phoneDisplay, { width: displayWidth, height: displayHeight }]}>
+                <LinearGradient
+                  colors={[
+                    theme.background,
+                    activeAppId === 'home' ? tokens.colors.effects.cosmicGlow : theme.background,
+                    theme.background,
+                  ]}
+                  locations={[0, 0.45, 1]}
+                  start={{ x: 0.1, y: 0 }}
+                  end={{ x: 0.9, y: 1 }}
+                  style={styles.phoneWallpaper}>
+                  <View style={styles.statusBar}>
+                    <Text style={[styles.statusTime, { color: theme.textPrimary }]}>4:15</Text>
+                    <View style={styles.statusIcons}>
+                      <Ionicons name="cellular" size={13} color={theme.textPrimary} />
+                      <Ionicons name="wifi" size={14} color={theme.textPrimary} />
+                      <Ionicons name="battery-full" size={17} color={theme.textPrimary} />
+                    </View>
+                  </View>
+                  <View
+                    style={[
+                      styles.dynamicIsland,
+                      { backgroundColor: tokens.colors.dark.canvas },
+                    ]}
+                  />
+                  {activeAppId === 'home' ? (
+                    <View style={styles.homeScreenContent}>
+                      <View style={styles.widget}>
+                        <Text style={[styles.widgetDate, { color: theme.textSecondary }]}>MONDAY, DECEMBER 14</Text>
+                        <Text style={[styles.widgetTime, { color: theme.textPrimary }]}>4:15</Text>
+                        <Text style={[styles.widgetWeather, { color: theme.textSecondary }]}>
+                          Cupertino · 68° · Mostly clear
+                        </Text>
+                      </View>
+                      <View style={styles.appGrid}>
+                        {demoApps.map((item) => (
+                          <Pressable
+                            key={item.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Open ${item.name}`}
+                            onPress={() => openApp(item.id)}
+                            style={styles.appIconCell}>
+                            <View style={[styles.appIcon, { backgroundColor: theme.surfaceElevated }]}>
+                              <Ionicons
+                                name={item.icon}
+                                size={25}
+                                color={item.id === 'safari' || item.id === 'maps' ? theme.accentPrimary : theme.textPrimary}
+                              />
+                            </View>
+                            <Text numberOfLines={1} style={[styles.appLabel, { color: theme.textPrimary }]}>
+                              {item.name}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <View style={[styles.dock, { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle }]}>
+                        {dockApps.map((id) => {
+                          const dockApp = demoApps.find((item) => item.id === id);
+                          if (!dockApp) return null;
+                          return (
+                            <Pressable
+                              key={id}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Open ${dockApp.name}`}
+                              onPress={() => openApp(id)}
+                              style={[styles.dockIcon, { backgroundColor: theme.surface }]}>
+                              <Ionicons name={dockApp.icon} size={22} color={theme.textPrimary} />
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : app ? (
+                    <View style={styles.appScreen}>
+                      <View style={styles.appHeader}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Return to iPhone home screen"
+                          onPress={() => setActiveAppId('home')}
+                          style={styles.appBack}>
+                          <Ionicons name="chevron-back" size={17} color={theme.accentPrimary} />
+                          <Text style={[styles.appBackText, { color: theme.accentPrimary }]}>Home</Text>
+                        </Pressable>
+                        <Text style={[styles.appHeaderTitle, { color: theme.textPrimary }]}>{app.name}</Text>
+                        <View style={styles.headerSpacer} />
+                      </View>
+                      <ScrollView
+                        style={styles.appScroll}
+                        contentContainerStyle={styles.appScrollContent}
+                        showsVerticalScrollIndicator={false}>
+                        <DemoAppBody app={app} theme={theme} />
+                      </ScrollView>
+                    </View>
+                  ) : null}
+                  <View style={[styles.homeIndicator, { backgroundColor: theme.textPrimary }]} />
+                </LinearGradient>
               </View>
-              <Switch
-                value={edgeOrbEnabled}
-                onValueChange={setOrbEnabled}
-                trackColor={{ false: theme.borderSubtle, true: theme.textPrimary }}
-                thumbColor={theme.surfaceElevated}
-                accessibilityLabel="Enable Edge Orb for the playground"
-              />
+              {copilotVisible ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close Cue co-pilot"
+                    onPress={() => setCopilotVisible(false)}
+                    style={styles.coPilotScrim}
+                  />
+                  <View
+                    style={[
+                      styles.coPilotPanel,
+                      { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+                    ]}>
+                    <View style={styles.coPilotHeading}>
+                      <View style={styles.coPilotTitleGroup}>
+                        <CueOrb size={26} mood="curious" accessibilityLabel="Cue" />
+                        <View>
+                          <Text style={[styles.coPilotTitle, { color: theme.textPrimary }]}>Cue</Text>
+                          <Text style={[styles.coPilotSubtitle, { color: theme.textSecondary }]}>
+                            This iPhone screen is your context
+                          </Text>
+                        </View>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Close Cue co-pilot"
+                        onPress={() => setCopilotVisible(false)}>
+                        <Ionicons name="close" size={20} color={theme.textSecondary} />
+                      </Pressable>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      contentContainerStyle={styles.toolChips}
+                      showsHorizontalScrollIndicator={false}>
+                      {(['summarize', 'reply-helper', 'translate', 'explain', 'fact-check'] as CueToolId[]).map((id) => {
+                        const tool = cueTools.find((item) => item.id === id);
+                        if (!tool) return null;
+                        return (
+                          <Pressable
+                            key={id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${tool.emoji} ${tool.title}`}
+                            disabled={busy}
+                            onPress={() => void runTool(id)}
+                            style={[
+                              styles.toolChip,
+                              {
+                                backgroundColor: activeTool === id ? theme.ai.softTint : theme.surface,
+                                borderColor: activeTool === id ? theme.accentPrimary : theme.borderSubtle,
+                              },
+                            ]}>
+                            <Text style={styles.toolEmoji}>{tool.emoji}</Text>
+                            <Text style={[styles.toolChipLabel, { color: theme.textPrimary }]}>
+                              {tool.title.split(' / ')[0]}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                    {busy ? (
+                      <View style={styles.loadingRow}>
+                        <ActivityIndicator color={theme.accentPrimary} />
+                        <Text style={[styles.coPilotSubtitle, { color: theme.textSecondary }]}>
+                          Capturing this iPhone screen and asking Cue…
+                        </Text>
+                      </View>
+                    ) : null}
+                    {error ? (
+                      <Text accessibilityRole="alert" style={[styles.errorText, { color: theme.warning }]}>
+                        {error}
+                      </Text>
+                    ) : null}
+                    {response ? (
+                      <ScrollView style={styles.responseScroll} showsVerticalScrollIndicator={false}>
+                        <RichMessageContent content={response} />
+                      </ScrollView>
+                    ) : (
+                      <Text style={[styles.coPilotHint, { color: theme.textSecondary }]}>
+                        Choose a tool to capture the simulated screen and run a real Cue analysis.
+                      </Text>
+                    )}
+                  </View>
+                </>
+              ) : null}
+              {!copilotVisible ? (
+                <View style={styles.bubbleLayer} pointerEvents="box-none">
+                  <GestureDetector gesture={drag}>
+                    <Animated.View style={[styles.bubblePosition, bubblePosition]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Open Cue co-pilot"
+                        onPress={() => setCopilotVisible(true)}>
+                        <CueOrb size={bubbleSize} mood={app ? 'curious' : 'idle'} accessibilityLabel="Cue floating bubble" />
+                      </Pressable>
+                    </Animated.View>
+                  </GestureDetector>
+                </View>
+              ) : null}
             </View>
-          ) : null}
-          {saveError ? (
-            <Text accessibilityRole="alert" style={[styles.error, { color: theme.warning }]}>
-              {saveError}
-            </Text>
-          ) : null}
-        </ScrollView>
-
-        <View style={[styles.bottomHint, { borderTopColor: theme.borderSubtle }]}>
-          <Ionicons name="hand-left-outline" size={16} color={theme.accentPrimary} />
-          <Text style={[styles.bottomHintText, { color: theme.textSecondary }]}>
-            Drag Cue to dock it. Tap to open.
-          </Text>
+          </View>
         </View>
+        <Text style={[styles.footerHint, { color: theme.textSecondary }]}>
+          Open an app, drag Cue to either edge, then tap the orb.
+        </Text>
       </SafeAreaView>
-
-      <CueEdgeOrb
-        enabled={edgeOrbEnabled}
-        awake={modalVisible}
-        mood={scenarioId === 'chat' ? 'rizz' : scenarioId === 'movie' ? 'curious' : 'thinking'}
-        onPress={() => setModalVisible(true)}
-      />
-      <CueBottomModal
-        visible={modalVisible}
-        context={scenario.context}
-        screenText={scenario.screenText}
-        onClose={() => setModalVisible(false)}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
+  root: { flex: 1 },
   safeArea: {
     flex: 1,
     width: '100%',
     maxWidth: 430,
     alignSelf: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: tokens.spacing.screen,
   },
   header: {
-    minHeight: 57,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  backButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerCopy: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontFamily: typography.displayMedium,
-    fontSize: 16,
-  },
-  headerSubtitle: {
-    fontFamily: typography.body,
-    fontSize: 9,
-    marginTop: 1,
-  },
-  headerSpacer: {
-    width: 39,
-  },
-  scenarioSelector: {
-    flexDirection: 'row',
-    gap: 7,
-    paddingVertical: 9,
-  },
-  scenarioButton: {
-    flex: 1,
-    minHeight: 39,
-    borderRadius: 15,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 5,
-  },
-  scenarioButtonText: {
-    fontFamily: typography.mono,
-    fontSize: 7,
-    letterSpacing: 0.15,
-  },
-  scroll: {
-    flex: 1,
-  },
-  screenContent: {
-    flexGrow: 1,
-    paddingTop: 14,
-    paddingBottom: 20,
-  },
-  contextHeading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 13,
-  },
-  contextKicker: {
-    fontFamily: typography.mono,
-    fontSize: 8,
-    letterSpacing: 0.6,
-  },
-  contextTitle: {
-    fontFamily: typography.display,
-    fontSize: 22,
-    letterSpacing: -0.6,
-    marginTop: 4,
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 12,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  liveText: {
-    fontFamily: typography.mono,
-    fontSize: 7,
-    letterSpacing: 0.5,
-  },
-  mockScreen: {
-    minHeight: 300,
-    borderWidth: 1,
-    borderRadius: 24,
-    borderCurve: 'continuous',
-    padding: 13,
-    shadowColor: tokens.colors.effects.shadow,
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 3,
-  },
-  chatMock: {
-    flex: 1,
-  },
-  chatHeader: {
     minHeight: 53,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    borderBottomWidth: 1,
-    paddingBottom: 10,
+    gap: tokens.spacing.md,
   },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderCurve: 'continuous',
+  backButton: {
+    width: 38,
+    height: 38,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    fontFamily: typography.bodyBold,
-    fontSize: 14,
+  headerCopy: { flex: 1 },
+  headerTitle: { fontFamily: typography.displayMedium, fontSize: 16 },
+  headerSubtitle: { fontFamily: typography.body, fontSize: 11, marginTop: 2 },
+  phoneStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: tokens.spacing.xs,
   },
-  contactName: {
-    fontFamily: typography.bodyMedium,
-    fontSize: 13,
-  },
-  contactStatus: {
-    fontFamily: typography.body,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  chatTime: {
-    fontFamily: typography.mono,
-    fontSize: 7,
-    textAlign: 'center',
-    marginTop: 15,
-    marginBottom: 14,
-  },
-  message: {
-    maxWidth: '83%',
-    borderRadius: 16,
+  deviceFrame: {
+    borderWidth: 1,
+    borderRadius: 47,
     borderCurve: 'continuous',
-    marginBottom: 9,
-    overflow: 'hidden',
-  },
-  incoming: {
-    alignSelf: 'flex-start',
-    borderBottomLeftRadius: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  outgoing: {
-    alignSelf: 'flex-end',
-    borderBottomRightRadius: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  messageText: {
-    fontFamily: typography.body,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  chatHint: {
-    fontFamily: typography.body,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 9,
-    textAlign: 'center',
-  },
-  movieMock: {
-    flex: 1,
-  },
-  movieFrame: {
-    flex: 1,
-    minHeight: 205,
-    borderRadius: 17,
-    overflow: 'hidden',
-    justifyContent: 'flex-end',
-  },
-  moon: {
-    position: 'absolute',
-    right: '16%',
-    top: '16%',
-    width: 47,
-    height: 47,
-    borderRadius: 24,
-    backgroundColor: tokens.colors.effects.sceneMoon,
-    shadowColor: tokens.ai.onAccent,
-    shadowOpacity: 0.7,
+    padding: 6,
+    shadowColor: tokens.colors.effects.shadow,
+    shadowOpacity: 0.45,
     shadowRadius: 28,
+    shadowOffset: { width: 0, height: 15 },
+    elevation: 10,
   },
-  mountain: {
-    position: 'absolute',
-    bottom: 0,
-    width: '120%',
-    height: '48%',
-    borderTopLeftRadius: 80,
-    borderTopRightRadius: 90,
+  phoneBezel: {
+    flex: 1,
+    borderRadius: 40,
+    borderCurve: 'continuous',
+    padding: 1,
+    overflow: 'hidden',
   },
-  mountainFar: {
-    left: '-18%',
-    backgroundColor: tokens.colors.effects.sceneFarMountain,
-    transform: [{ rotate: '-8deg' }],
+  phoneDisplay: {
+    flex: 1,
+    borderRadius: 39,
+    overflow: 'hidden',
+    position: 'relative',
   },
-  mountainNear: {
-    right: '-21%',
-    height: '32%',
-    backgroundColor: tokens.colors.effects.sceneNearMountain,
-    transform: [{ rotate: '7deg' }],
+  phoneWallpaper: {
+    flex: 1,
+    paddingTop: 6,
+    paddingHorizontal: 15,
+    overflow: 'hidden',
   },
-  movieCaption: {
-    zIndex: 1,
-    alignItems: 'center',
-    paddingBottom: 15,
-    gap: 9,
-  },
-  playCircle: {
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    backgroundColor: tokens.colors.effects.scenePlaySurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  movieCaptionText: {
-    color: tokens.colors.effects.sceneCaption,
-    fontFamily: typography.mono,
-    fontSize: 7,
-    letterSpacing: 0.5,
-  },
-  movieMeta: {
+  statusBar: {
+    height: 29,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 12,
+    paddingHorizontal: 11,
+    zIndex: 2,
   },
-  movieLineGroup: {
-    gap: 3,
+  statusTime: { fontFamily: typography.bodyBold, fontSize: 11 },
+  statusIcons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dynamicIsland: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: 5,
+    width: 92,
+    height: 25,
+    borderRadius: tokens.radius.pill,
+    zIndex: 3,
   },
-  movieTitle: {
-    fontFamily: typography.bodyMedium,
-    fontSize: 11,
-  },
-  movieSubtitle: {
-    fontFamily: typography.body,
-    fontSize: 8,
-  },
-  progressTrack: {
-    height: 3,
-    borderRadius: 2,
-    marginTop: 10,
-  },
-  progressFill: {
-    width: '42%',
-    height: '100%',
-    borderRadius: 2,
-  },
-  movieHint: {
-    fontFamily: typography.body,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  readingMock: {
-    flex: 1,
-    borderRadius: 17,
-    paddingHorizontal: 19,
-    paddingVertical: 25,
+  homeScreenContent: { flex: 1, justifyContent: 'space-between', paddingTop: 13, paddingBottom: 27 },
+  widget: {
+    minHeight: 103,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.colors.effects.glassBorderDark,
+    borderRadius: tokens.radius.lg,
+    backgroundColor: tokens.colors.effects.glassDarkBottom,
+    padding: 13,
     justifyContent: 'center',
   },
-  readingKicker: {
-    fontFamily: typography.mono,
-    fontSize: 7,
-    letterSpacing: 0.6,
-    marginBottom: 13,
+  widgetDate: { fontFamily: typography.mono, fontSize: 7, letterSpacing: 0.4 },
+  widgetTime: { fontFamily: typography.display, fontSize: 34, lineHeight: 39 },
+  widgetWeather: { fontFamily: typography.body, fontSize: 10 },
+  appGrid: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    rowGap: 16,
+    paddingVertical: 13,
   },
-  readingTitle: {
-    fontFamily: typography.displayMedium,
-    fontSize: 22,
-    lineHeight: 28,
-    letterSpacing: -0.5,
+  appIconCell: {
+    width: '25%',
+    alignItems: 'center',
+    gap: 5,
   },
-  readingByline: {
-    fontFamily: typography.mono,
-    fontSize: 7,
-    letterSpacing: 0.35,
-    marginTop: 9,
-    marginBottom: 19,
+  appIcon: {
+    width: 47,
+    height: 47,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tokens.colors.effects.glassBorderDark,
   },
-  readingBody: {
-    fontFamily: typography.body,
-    fontSize: 14,
-    lineHeight: 21,
-    marginBottom: 12,
+  appLabel: { maxWidth: '100%', fontFamily: typography.body, fontSize: 8, textAlign: 'center' },
+  dock: {
+    minHeight: 64,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    paddingHorizontal: 5,
   },
-  readingRule: {
-    height: 1,
-    marginTop: 3,
-    marginBottom: 11,
+  dockIcon: {
+    width: 45,
+    height: 45,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  readingHint: {
-    fontFamily: typography.body,
-    fontSize: 13,
-    lineHeight: 18,
+  homeIndicator: {
+    position: 'absolute',
+    bottom: 7,
+    alignSelf: 'center',
+    width: 88,
+    height: 4,
+    borderRadius: tokens.radius.pill,
+    opacity: 0.74,
   },
-  contextTip: {
-    minHeight: 46,
-    borderRadius: 15,
-    paddingHorizontal: 12,
-    marginTop: 12,
+  appScreen: { flex: 1, paddingTop: 5, paddingBottom: 26 },
+  appHeader: {
+    minHeight: 41,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  appBack: { flexDirection: 'row', alignItems: 'center', minWidth: 60 },
+  appBackText: { fontFamily: typography.body, fontSize: 10 },
+  appHeaderTitle: { fontFamily: typography.bodyBold, fontSize: 12 },
+  headerSpacer: { width: 60 },
+  appScroll: { flex: 1 },
+  appScrollContent: { flexGrow: 1, paddingTop: 10, paddingBottom: 10 },
+  chatContent: { flex: 1, justifyContent: 'flex-end', gap: 9, paddingBottom: 8 },
+  phoneTimestamp: { alignSelf: 'center', fontFamily: typography.body, fontSize: 8, marginBottom: 6 },
+  chatBubble: { maxWidth: '88%', paddingHorizontal: 11, paddingVertical: 9, borderRadius: 17 },
+  incomingBubble: { alignSelf: 'flex-start', borderBottomLeftRadius: 5 },
+  phoneBody: { fontFamily: typography.body, fontSize: 12, lineHeight: 18 },
+  fakeMessageInput: {
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
+    paddingHorizontal: 6,
+    marginTop: 8,
   },
-  contextTipText: {
-    flex: 1,
-    fontFamily: typography.body,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  permissionCard: {
-    minHeight: 68,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  permissionCopy: {
-    flex: 1,
-  },
-  permissionTitle: {
-    fontFamily: typography.bodyMedium,
-    fontSize: 10,
-  },
-  permissionDescription: {
-    fontFamily: typography.body,
-    fontSize: 12,
-    marginTop: 3,
-  },
-  error: {
-    fontFamily: typography.body,
-    fontSize: 9,
-    marginTop: 7,
-  },
-  bottomHint: {
-    minHeight: 47,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
+  articleContent: { gap: 12 },
+  articleSource: { fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.8 },
+  articleTitle: { fontFamily: typography.displayMedium, fontSize: 23, lineHeight: 27 },
+  articleByline: { fontFamily: typography.mono, fontSize: 7 },
+  articleImage: {
+    minHeight: 128,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    borderRadius: tokens.radius.md,
+    gap: 7,
   },
-  bottomHintText: {
+  articleImageCaption: { fontFamily: typography.mono, fontSize: 7, letterSpacing: 0.5 },
+  mailContent: { flex: 1, paddingTop: 10 },
+  mailSubject: { fontFamily: typography.displayMedium, fontSize: 20, lineHeight: 26 },
+  phoneMeta: { fontFamily: typography.body, fontSize: 9, lineHeight: 15 },
+  mailDivider: { height: StyleSheet.hairlineWidth, marginVertical: 15 },
+  mailBody: { lineHeight: 22 },
+  mailReply: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 22,
+  },
+  genericAppContent: { flex: 1, justifyContent: 'center', gap: 11 },
+  genericAppCard: { borderRadius: tokens.radius.lg, padding: 14, gap: 9 },
+  appTitle: { fontFamily: typography.displayMedium, fontSize: 18 },
+  socialActions: {
+    minHeight: 37,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+  },
+  bubbleLayer: { ...StyleSheet.absoluteFill, zIndex: 10 },
+  bubblePosition: { position: 'absolute', left: 0, top: 0 },
+  coPilotScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: tokens.colors.effects.backdrop,
+    zIndex: 15,
+  },
+  coPilotPanel: {
+    position: 'absolute',
+    left: 8,
+    right: 8,
+    bottom: 14,
+    maxHeight: '59%',
+    minHeight: 218,
+    zIndex: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 26,
+    borderCurve: 'continuous',
+    padding: 13,
+    gap: 10,
+  },
+  coPilotHeading: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  coPilotTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  coPilotTitle: { fontFamily: typography.bodyBold, fontSize: 13 },
+  coPilotSubtitle: { fontFamily: typography.body, fontSize: 9, lineHeight: 14 },
+  toolChips: { gap: 7, paddingVertical: 2 },
+  toolChip: {
+    minHeight: 35,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
+  },
+  toolEmoji: { fontSize: 13 },
+  toolChipLabel: { fontFamily: typography.bodyMedium, fontSize: 9 },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  errorText: { fontFamily: typography.body, fontSize: 10, lineHeight: 15 },
+  responseScroll: { flex: 1 },
+  coPilotHint: { fontFamily: typography.body, fontSize: 10, lineHeight: 15, paddingVertical: 4 },
+  footerHint: {
+    minHeight: 33,
+    textAlign: 'center',
     fontFamily: typography.body,
-    fontSize: 12,
+    fontSize: 10,
   },
 });

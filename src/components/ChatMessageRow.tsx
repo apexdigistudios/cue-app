@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { CueOrb } from '@/components/CueOrb';
+import { RichMessageContent } from '@/components/RichMessageContent';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { typography } from '@/theme/typography';
 
@@ -68,9 +69,7 @@ export function ChatMessageRow({ message, onCopy }: ChatMessageRowProps) {
             </Text>
           </Animated.View>
         ) : null}
-        <Text selectable style={[styles.assistantText, { color: theme.textPrimary }]}>
-          {message.content}
-        </Text>
+        <RichMessageContent content={message.content} />
         {onCopy ? (
           <Pressable
             accessibilityRole="button"
@@ -134,7 +133,7 @@ const styles = StyleSheet.create({
   },
   thoughtTag: {
     alignSelf: 'flex-start',
-    borderRadius: 10,
+    borderRadius: 9999,
     borderCurve: 'continuous',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -144,11 +143,6 @@ const styles = StyleSheet.create({
     fontFamily: typography.bodyMedium,
     fontSize: 9,
     letterSpacing: 0.1,
-  },
-  assistantText: {
-    fontFamily: typography.body,
-    fontSize: 15,
-    lineHeight: 23,
   },
   copyButton: {
     alignSelf: 'flex-start',

@@ -22,6 +22,24 @@ export async function continueAsGuest() {
   return data.session;
 }
 
+export async function signInWithEmail(email: string, password: string) {
+  const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw error;
+  return data.session;
+}
+
+export async function signUpWithEmail(email: string, password: string) {
+  const { data, error } = await getSupabaseClient().auth.signUp({
+    email: email.trim(),
+    password,
+  });
+  if (error) throw error;
+  return data.session;
+}
+
 export async function signOutFromSupabase() {
   const { error } = await getSupabaseClient().auth.signOut();
   if (error) throw error;

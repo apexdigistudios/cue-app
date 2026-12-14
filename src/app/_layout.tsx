@@ -94,6 +94,7 @@ function CueApp() {
         <Stack.Screen name="index" />
         <Stack.Screen name="explore" />
         <Stack.Screen name="playground" />
+        <Stack.Screen name="onboarding" />
         <Stack.Screen name="chat-helper" />
         <Stack.Screen name="summarizer" />
         <Stack.Screen name="coming-soon" />

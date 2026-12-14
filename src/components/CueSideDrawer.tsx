@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -234,10 +235,32 @@ export function CueSideDrawer({
                   onNewChat();
                   onClose();
                 }}
-                style={[styles.newChatButton, { backgroundColor: theme.surfaceElevated }]}>
+                style={[
+                  styles.newChatButton,
+                  { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+                ]}>
                 <View style={styles.newChatInner}>
                   <Ionicons name="create-outline" size={19} color={theme.textPrimary} />
                   <Text style={[styles.newChatLabel, { color: theme.textPrimary }]}>New Chat</Text>
+                </View>
+              </PressableCard>
+              <PressableCard
+                accessibilityRole="button"
+                accessibilityLabel="Open the iPhone playground"
+                onPress={() => {
+                  onClose();
+                  router.push('/playground');
+                }}
+                style={[
+                  styles.quickLink,
+                  { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+                ]}>
+                <View style={styles.quickLinkInner}>
+                  <Ionicons name="phone-portrait-outline" size={18} color={theme.textPrimary} />
+                  <Text style={[styles.newChatLabel, { color: theme.textPrimary }]}>
+                    iPhone Playground
+                  </Text>
+                  <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
                 </View>
               </PressableCard>
 
@@ -247,7 +270,9 @@ export function CueSideDrawer({
               </View>
               {conversations.length ? (
                 conversations.map((conversation) => (
-                  <View key={conversation.id} style={styles.historyRow}>
+                  <View
+                    key={conversation.id}
+                    style={[styles.historyRow, { borderColor: theme.borderSubtle }]}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Open conversation: ${conversation.title}`}
@@ -409,6 +434,18 @@ export function CueSideDrawer({
                   </Pressable>
                 ) : null}
               </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  onClose();
+                  router.push('/onboarding');
+                }}
+                style={[styles.onboardingButton, { borderColor: theme.borderSubtle }]}>
+                <Ionicons name="sparkles-outline" size={15} color={theme.textSecondary} />
+                <Text style={[styles.onboardingLabel, { color: theme.textSecondary }]}>
+                  View Onboarding
+                </Text>
+              </Pressable>
               {error ? (
                 <Text accessibilityRole="alert" style={[styles.error, { color: theme.warning }]}>
                   {error}
@@ -472,9 +509,24 @@ const styles = StyleSheet.create({
   },
   newChatButton: {
     minHeight: 48,
-    borderRadius: tokens.radius.md,
+    borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
+    borderWidth: tokens.spacing.hairline,
     marginBottom: tokens.spacing.md,
+  },
+  quickLink: {
+    minHeight: 46,
+    borderWidth: tokens.spacing.hairline,
+    borderRadius: tokens.radius.pill,
+    borderCurve: 'continuous',
+    marginBottom: tokens.spacing.sm,
+  },
+  quickLinkInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: tokens.spacing.md,
+    gap: tokens.spacing.sm,
   },
   newChatInner: {
     flex: 1,
@@ -502,7 +554,8 @@ const styles = StyleSheet.create({
     minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
+    borderWidth: tokens.spacing.hairline,
   },
   historySelect: {
     flex: 1,
@@ -512,7 +565,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: tokens.spacing.sm,
     paddingHorizontal: tokens.spacing.sm,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
   },
   historyTitle: {
     flex: 1,
@@ -549,10 +602,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: tokens.spacing.hairline,
-    borderRadius: tokens.radius.sm,
+    borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
     paddingHorizontal: tokens.spacing.sm,
     gap: tokens.spacing.sm,
+  },
+  onboardingButton: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacing.xs,
+    borderWidth: tokens.spacing.hairline,
+    borderRadius: tokens.radius.pill,
+  },
+  onboardingLabel: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
   },
   toolEmoji: {
     width: 25,

@@ -3,11 +3,13 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Image,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   View,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -144,15 +146,17 @@ export function ChatComposer({
         <View style={styles.inputRow}>
           <TextInput
             accessibilityLabel="Ask Cue anything"
-            placeholder="Ask me anytime..."
+            placeholder="Ask Cue anything..."
             placeholderTextColor={theme.textPlaceholder}
             value={value}
             multiline
             scrollEnabled={false}
+            autoCorrect={false}
+            spellCheck={false}
             onContentSizeChange={(event) => {
               const contentHeight = event.nativeEvent.contentSize?.height;
               if (typeof contentHeight === 'number') {
-                setInputHeight(Math.max(34, Math.min(96, contentHeight)));
+                setInputHeight(Math.max(34, Math.min(120, contentHeight)));
               }
             }}
             onChangeText={(text) => {
@@ -162,9 +166,13 @@ export function ChatComposer({
             onSubmitEditing={onSubmit}
             returnKeyType="send"
             textAlignVertical="center"
+            underlineColorAndroid="transparent"
             style={[
               styles.input,
               { color: theme.textPrimary, height: inputHeight },
+              Platform.OS === 'web'
+                ? ({ outlineStyle: 'none' } as unknown as TextStyle)
+                : null,
             ]}
           />
           <SpringButton
@@ -301,7 +309,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     minHeight: 34,
-    maxHeight: 96,
+    maxHeight: 120,
     paddingHorizontal: 5,
     paddingVertical: 6,
     fontFamily: tokens.typography.fontFamily.body,

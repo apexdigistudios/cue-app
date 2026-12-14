@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,12 +9,23 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CueOrb, type CueOrbMood } from '@/components/CueOrb';
+import { env } from '@/config/env';
+import {
+  getAuthSession,
+  signInWithApple,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from '@/services/authService';
+import { getCueErrorMessage } from '@/services/serviceErrors';
 import { ThemePicker } from '@/components/ThemePicker';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
@@ -59,7 +72,12 @@ const hookCopy = [
   'Nothing happens until you choose to ask.',
 ];
 
-export default function OnboardingScreen() {
+type OnboardingScreenProps = {
+  onComplete?: () => void;
+};
+
+export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
+  const { auth } = useLocalSearchParams<{ auth?: string }>();
   const {
     theme,
     themeId,
@@ -73,6 +91,28 @@ export default function OnboardingScreen() {
   const [hookMood, setHookMood] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [welcomeVisible, setWelcomeVisible] = useState(true);
+  const [emailFormVisible, setEmailFormVisible] = useState(false);
+  const [emailMode, setEmailMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    if (!env.supabaseConfigured || auth !== 'return') return;
+    let active = true;
+    void getAuthSession()
+      .then(async (session) => {
+        if (!active || !session) return;
+        await completeOnboarding();
+        onComplete?.();
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(getCueErrorMessage(cause));
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth, completeOnboarding, onComplete]);
 
   const next = () => {
     setError(null);
@@ -88,8 +128,53 @@ export default function OnboardingScreen() {
     setError(null);
     try {
       await completeOnboarding();
+      onComplete?.();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save your settings.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runSocialSignIn = async (provider: 'google' | 'apple') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const session =
+        provider === 'google' ? await signInWithGoogle() : await signInWithApple();
+      if (session) await finish();
+    } catch (cause: unknown) {
+      setError(getCueErrorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitEmail = async () => {
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Your password must be at least 8 characters.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const session =
+        emailMode === 'sign-in'
+          ? await signInWithEmail(normalizedEmail, password)
+          : await signUpWithEmail(normalizedEmail, password);
+      if (session) {
+        await finish();
+      } else {
+        setError('Check your email to confirm your account, then sign in.');
+        setEmailMode('sign-in');
+      }
+    } catch (cause: unknown) {
+      setError(getCueErrorMessage(cause));
     } finally {
       setBusy(false);
     }
@@ -101,6 +186,39 @@ export default function OnboardingScreen() {
       setError(failure instanceof Error ? failure.message : 'Could not save Edge Orb settings.');
     });
   };
+
+  if (welcomeVisible) {
+    return (
+      <CosmicWelcome
+        theme={theme}
+        busy={busy}
+        error={error}
+        emailFormVisible={emailFormVisible}
+        emailMode={emailMode}
+        email={email}
+        password={password}
+        supabaseConfigured={env.supabaseConfigured}
+        onEmailChange={setEmail}
+        onPasswordChange={setPassword}
+        onGoogle={() => void runSocialSignIn('google')}
+        onApple={() => void runSocialSignIn('apple')}
+        onEmail={() => {
+          setError(null);
+          setEmailFormVisible(true);
+        }}
+        onCloseEmail={() => setEmailFormVisible(false)}
+        onToggleEmailMode={() =>
+          setEmailMode((mode) => (mode === 'sign-in' ? 'sign-up' : 'sign-in'))
+        }
+        onSubmitEmail={() => void submitEmail()}
+        onGuest={() => void finish()}
+        onPreview={() => {
+          setError(null);
+          setWelcomeVisible(false);
+        }}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -350,6 +468,262 @@ export default function OnboardingScreen() {
         </View>
       </View>
     </SafeAreaView>
+  );
+}
+
+type CosmicWelcomeProps = {
+  theme: ReturnType<typeof useCueTheme>['theme'];
+  busy: boolean;
+  error: string | null;
+  emailFormVisible: boolean;
+  emailMode: 'sign-in' | 'sign-up';
+  email: string;
+  password: string;
+  supabaseConfigured: boolean;
+  onEmailChange: (email: string) => void;
+  onPasswordChange: (password: string) => void;
+  onGoogle: () => void;
+  onApple: () => void;
+  onEmail: () => void;
+  onCloseEmail: () => void;
+  onToggleEmailMode: () => void;
+  onSubmitEmail: () => void;
+  onGuest: () => void;
+  onPreview: () => void;
+};
+
+const starPositions = [
+  { left: '12%', top: '12%', size: 2 },
+  { left: '81%', top: '10%', size: 2 },
+  { left: '67%', top: '21%', size: 1.5 },
+  { left: '22%', top: '30%', size: 1.5 },
+  { left: '90%', top: '39%', size: 2 },
+  { left: '8%', top: '49%', size: 1.5 },
+  { left: '77%', top: '55%', size: 2 },
+  { left: '28%', top: '67%', size: 1.5 },
+  { left: '93%', top: '77%', size: 1.5 },
+  { left: '14%', top: '84%', size: 2 },
+];
+
+function CosmicWelcome({
+  theme,
+  busy,
+  error,
+  emailFormVisible,
+  emailMode,
+  email,
+  password,
+  supabaseConfigured,
+  onEmailChange,
+  onPasswordChange,
+  onGoogle,
+  onApple,
+  onEmail,
+  onCloseEmail,
+  onToggleEmailMode,
+  onSubmitEmail,
+  onGuest,
+  onPreview,
+}: CosmicWelcomeProps) {
+  const { height } = useWindowDimensions();
+  const [cursorVisible, setCursorVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCursorVisible((visible) => !visible), 650);
+    return () => clearInterval(timer);
+  }, []);
+
+  const actionButton = (
+    label: string,
+    icon: 'logo-google' | 'mail-outline',
+    onPress: () => void,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy || !supabaseConfigured}
+      onPress={onPress}
+      style={[
+        styles.welcomeButton,
+        { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+        busy || !supabaseConfigured ? styles.disabled : null,
+      ]}>
+      <Ionicons name={icon} size={19} color={theme.textPrimary} />
+      {busy && label !== 'Continue with Email' ? (
+        <ActivityIndicator size="small" color={theme.textPrimary} />
+      ) : (
+        <Text style={[styles.welcomeButtonText, { color: theme.textPrimary }]}>{label}</Text>
+      )}
+      <View style={styles.buttonEnd} />
+    </Pressable>
+  );
+
+  return (
+    <View style={[styles.welcomeRoot, { backgroundColor: theme.background }]}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[theme.background, tokens.colors.effects.cosmicGlow, theme.background]}
+        locations={[0, 0.53, 1]}
+        start={{ x: 0.08, y: 0.12 }}
+        end={{ x: 0.9, y: 0.9 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {starPositions.map((star, index) => (
+        <View
+          key={index}
+          pointerEvents="none"
+          style={[
+            styles.star,
+            {
+              left: star.left,
+              top: star.top,
+              width: star.size,
+              height: star.size,
+              backgroundColor: tokens.colors.effects.cosmicStar,
+              opacity: index % 3 === 0 ? 0.44 : 0.78,
+            },
+          ]}
+        />
+      ))}
+      <SafeAreaView style={styles.welcomeSafeArea}>
+        <ScrollView
+          contentContainerStyle={styles.welcomeScrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.welcomeTop}>
+            <Text style={[styles.welcomeEyebrow, { color: theme.textSecondary }]}>
+              A LITTLE MORE CONTEXT. A LOT MORE CLARITY.
+            </Text>
+          </View>
+          <View style={[styles.welcomeCenter, { minHeight: Math.max(180, height * 0.25) }]}>
+            <Animated.Text
+              entering={FadeInUp.duration(700)}
+              style={[styles.welcomeWordmark, { color: theme.textPrimary }]}>
+              Cue
+            </Animated.Text>
+            <Text style={[styles.welcomeSubtitle, { color: theme.textSecondary }]}>
+              Your screen, understood
+              <Text style={{ color: theme.accentPrimary, opacity: cursorVisible ? 1 : 0.2 }}>_</Text>
+            </Text>
+          </View>
+
+          <View style={styles.welcomeActions}>
+          {emailFormVisible ? (
+            <View
+              style={[
+                styles.emailPanel,
+                { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+              ]}>
+              <View style={styles.emailHeading}>
+                <Text style={[styles.emailTitle, { color: theme.textPrimary }]}>
+                  {emailMode === 'sign-in' ? 'Welcome back' : 'Create your Cue account'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close email sign in"
+                  onPress={onCloseEmail}>
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+              <TextInput
+                accessibilityLabel="Email address"
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                keyboardType="email-address"
+                placeholder="Email address"
+                placeholderTextColor={theme.textPlaceholder}
+                value={email}
+                onChangeText={onEmailChange}
+                style={[
+                  styles.emailInput,
+                  { backgroundColor: theme.background, borderColor: theme.borderSubtle, color: theme.textPrimary },
+                ]}
+              />
+              <TextInput
+                accessibilityLabel="Password"
+                autoCapitalize="none"
+                autoComplete={emailMode === 'sign-up' ? 'new-password' : 'current-password'}
+                placeholder="Password (8+ characters)"
+                placeholderTextColor={theme.textPlaceholder}
+                secureTextEntry
+                value={password}
+                onChangeText={onPasswordChange}
+                onSubmitEditing={onSubmitEmail}
+                returnKeyType="go"
+                style={[
+                  styles.emailInput,
+                  { backgroundColor: theme.background, borderColor: theme.borderSubtle, color: theme.textPrimary },
+                ]}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || !supabaseConfigured}
+                onPress={onSubmitEmail}
+                style={[styles.emailSubmit, { backgroundColor: theme.textPrimary }]}>
+                {busy ? (
+                  <ActivityIndicator color={theme.background} />
+                ) : (
+                  <Text style={[styles.emailSubmitText, { color: theme.background }]}>
+                    {emailMode === 'sign-in' ? 'Sign In' : 'Create Account'}
+                  </Text>
+                )}
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={onToggleEmailMode}>
+                <Text style={[styles.emailModeLink, { color: theme.textSecondary }]}>
+                  {emailMode === 'sign-in'
+                    ? 'New to Cue? Create an account'
+                    : 'Already have an account? Sign in'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              {actionButton('Continue with Google', 'logo-google', onGoogle)}
+              {actionButton('Continue with Email', 'mail-outline', onEmail)}
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy || !supabaseConfigured}
+                onPress={onApple}
+                style={[
+                  styles.welcomeButton,
+                  { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+                  busy || !supabaseConfigured ? styles.disabled : null,
+                ]}>
+                <Ionicons name="logo-apple" size={20} color={theme.textPrimary} />
+                <Text style={[styles.welcomeButtonText, { color: theme.textPrimary }]}>
+                  Continue with Apple
+                </Text>
+                <View style={styles.buttonEnd} />
+              </Pressable>
+            </>
+          )}
+          {error ? (
+            <Text accessibilityRole="alert" style={[styles.welcomeError, { color: theme.warning }]}>
+              {error}
+            </Text>
+          ) : null}
+          {!supabaseConfigured ? (
+            <Text style={[styles.welcomeHint, { color: theme.textSecondary }]}>
+              Sign-in is unavailable until Supabase is configured. You can still try Cue.
+            </Text>
+          ) : null}
+          <Pressable accessibilityRole="button" disabled={busy} onPress={onGuest} style={styles.guestLink}>
+            <Text style={[styles.guestText, { color: theme.textSecondary }]}>
+              Try without an account
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onPreview} style={styles.previewLink}>
+            <Text style={[styles.previewText, { color: theme.textSecondary }]}>
+              Preview Cue&apos;s walkthrough
+            </Text>
+          </Pressable>
+          <Text style={[styles.legalText, { color: theme.textSecondary }]}>
+            By continuing you agree to Cue&apos;s Terms of Service and Privacy Policy.
+          </Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
@@ -645,5 +1019,160 @@ const styles = StyleSheet.create({
   continueText: {
     fontFamily: typography.bodyBold,
     fontSize: 15,
+  },
+  welcomeRoot: {
+    flex: 1,
+  },
+  star: {
+    position: 'absolute',
+    borderRadius: tokens.radius.pill,
+  },
+  welcomeSafeArea: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 430,
+    alignSelf: 'center',
+    paddingHorizontal: tokens.spacing.screen,
+  },
+  welcomeScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: tokens.spacing.lg,
+  },
+  welcomeTop: {
+    paddingTop: tokens.spacing.xl,
+    alignItems: 'center',
+  },
+  welcomeEyebrow: {
+    fontFamily: typography.mono,
+    fontSize: 8,
+    letterSpacing: 0.9,
+    textAlign: 'center',
+  },
+  welcomeCenter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeWordmark: {
+    fontFamily: typography.display,
+    fontSize: 78,
+    lineHeight: 88,
+    letterSpacing: -5,
+  },
+  welcomeSubtitle: {
+    fontFamily: typography.mono,
+    fontSize: 13,
+    letterSpacing: 0.1,
+    marginTop: 4,
+  },
+  welcomeActions: {
+    gap: 10,
+    paddingBottom: 8,
+  },
+  welcomeButton: {
+    minHeight: 52,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
+    borderCurve: 'continuous',
+    paddingHorizontal: tokens.spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  welcomeButtonText: {
+    flex: 1,
+    textAlign: 'center',
+    fontFamily: typography.bodyMedium,
+    fontSize: 14,
+  },
+  buttonEnd: {
+    width: 20,
+  },
+  guestLink: {
+    minHeight: 38,
+    borderRadius: tokens.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  guestText: {
+    fontFamily: typography.bodyMedium,
+    fontSize: 13,
+  },
+  previewLink: {
+    minHeight: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewText: {
+    fontFamily: typography.body,
+    fontSize: 12,
+    textDecorationLine: 'underline',
+  },
+  legalText: {
+    fontFamily: typography.body,
+    fontSize: 10,
+    lineHeight: 15,
+    textAlign: 'center',
+    paddingHorizontal: 12,
+    marginTop: 3,
+  },
+  welcomeError: {
+    fontFamily: typography.body,
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: 'center',
+    paddingHorizontal: tokens.spacing.sm,
+  },
+  welcomeHint: {
+    fontFamily: typography.body,
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+    paddingHorizontal: tokens.spacing.sm,
+  },
+  emailPanel: {
+    gap: tokens.spacing.sm,
+    padding: tokens.spacing.screen,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.lg,
+    borderCurve: 'continuous',
+  },
+  emailHeading: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  emailTitle: {
+    fontFamily: typography.displayMedium,
+    fontSize: 17,
+  },
+  emailInput: {
+    height: 46,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.md,
+    fontFamily: typography.body,
+    fontSize: 14,
+  },
+  emailSubmit: {
+    minHeight: 46,
+    borderRadius: tokens.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emailSubmitText: {
+    fontFamily: typography.bodyBold,
+    fontSize: 14,
+  },
+  emailModeLink: {
+    paddingVertical: tokens.spacing.xs,
+    textAlign: 'center',
+    fontFamily: typography.bodyMedium,
+    fontSize: 12,
+  },
+  disabled: {
+    opacity: 0.55,
   },
 });

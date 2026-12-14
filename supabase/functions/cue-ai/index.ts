@@ -79,7 +79,8 @@ Never claim to see a screen, photo, or app unless its content is attached or sup
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
-If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.`;
+If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.
+Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables.`;
 
 const cueFunctionTools = [
   {
@@ -294,7 +295,8 @@ function systemPrompt(
   toolsEnabled = false,
   hasScreenContext = false,
 ) {
-  const outputRules = 'Return only valid JSON with no markdown or extra text.';
+  const outputRules =
+    'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
   const toolGuidance = toolsEnabled
     ? `Use the app actions when they are the most helpful next step. ${hasScreenContext ? 'Screen or image context is already attached: use it directly and do not request capture.' : 'If the user asks you to inspect a screen and no screen context is attached, call capture_or_pick_screen. Use open_attachment_sheet when they ask to add a photo, document, or note. Use activate_tool_mode when they ask to switch tools.'}`
     : '';

@@ -72,10 +72,12 @@ function currentTimeMs() {
 
 function responseText(response: CueResponse) {
   if (response.mode === 'summarize') {
-    return `TL;DR: ${response.tldr}\n\n${response.bullets.map((bullet) => `• ${bullet}`).join('\n')}`;
+    return `## TL;DR\n${response.tldr}\n\n## Key takeaways\n${response.bullets
+      .map((bullet) => `- ${bullet}`)
+      .join('\n')}`;
   }
   if (response.mode === 'chat_rizz') {
-    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n${response.tip}`;
+    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Cue’s tip:** ${response.tip}`;
   }
   return response.answer;
 }
@@ -386,6 +388,15 @@ export default function HomeScreen() {
           </PressableCard>
           <PressableCard
             accessibilityRole="button"
+            accessibilityLabel="Open iPhone Playground"
+            onPress={() => router.push('/playground')}
+            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
+            <View style={styles.topIconInner}>
+              <Ionicons name="phone-portrait-outline" size={19} color={theme.textPrimary} />
+            </View>
+          </PressableCard>
+          <PressableCard
+            accessibilityRole="button"
             accessibilityLabel="Explore Cue features"
             onPress={() => router.push('/explore')}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
@@ -443,7 +454,14 @@ export default function HomeScreen() {
                         if (action.tool) void runTool(action.tool);
                         else setDrawerVisible(true);
                       }}
-                      style={[styles.actionItem, { width: actionWidth }]}>
+                      style={[
+                        styles.actionItem,
+                        {
+                          width: actionWidth,
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderSubtle,
+                        },
+                      ]}>
                       <View style={styles.actionInner}>
                         <Text style={styles.actionEmoji}>{action.emoji}</Text>
                         <Text
@@ -610,12 +628,15 @@ const styles = StyleSheet.create({
   actionItem: {
     minWidth: 0,
     flexShrink: 1,
+    borderWidth: tokens.spacing.hairline,
+    borderRadius: tokens.radius.pill,
+    borderCurve: 'continuous',
   },
   actionInner: {
     flex: 1,
     alignItems: 'center',
     gap: 7,
-    paddingVertical: 4,
+    paddingVertical: 8,
   },
   actionLabel: {
     minHeight: 26,
