@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
+import { cueTools, type CueToolId } from '@/tools';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 
@@ -43,31 +44,31 @@ type PlusAttachmentSheetProps = {
 
 const actions: {
   id: AttachmentAction;
-  emoji: string;
+  toolId: CueToolId;
   title: string;
   detail: string;
 }[] = [
   {
     id: 'deep-thinking',
-    emoji: '🔍',
+    toolId: 'explain',
     title: 'Deep Thinking',
     detail: 'A careful, detailed answer',
   },
   {
     id: 'chat-rizz',
-    emoji: '⚡',
+    toolId: 'reply-helper',
     title: 'Chat & Rizz Reply',
     detail: 'Craft smart replies for any convo',
   },
   {
     id: 'web-facts',
-    emoji: '✅',
+    toolId: 'fact-check',
     title: 'Fact-Check',
     detail: 'Assess visible claims carefully',
   },
   {
     id: 'files-text',
-    emoji: '📄',
+    toolId: 'extract-text',
     title: 'Add Files / Text',
     detail: 'Summarize articles, notes, or docs',
   },
@@ -297,35 +298,49 @@ export function PlusAttachmentSheet({
               accessibilityRole="button"
               onPress={() => void chooseFromLibrary(1)}
               style={styles.analyzeRow}>
-              <Text style={styles.actionEmoji}>🖼️</Text>
+              <Ionicons
+                name="scan-outline"
+                size={20}
+                color={tokens.ai.toolTints.extractText}
+                style={styles.actionIcon}
+              />
               <View style={styles.actionCopy}>
                 <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
                   Analyze Image / Screenshot
                 </Text>
                 <Text style={[styles.actionDetail, { color: theme.textSecondary }]}>
-                  Choose a photo or capture Cue&apos;s current view
+                  Choose a photo or capture Utipal&apos;s current view
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
             </Pressable>
-            {actions.map((action) => (
-              <Pressable
-                key={action.id}
-                accessibilityRole="button"
-                onPress={() => activateAction(action.id)}
-                style={styles.actionRow}>
-                <Text style={styles.actionEmoji}>{action.emoji}</Text>
-                <View style={styles.actionCopy}>
-                  <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
-                    {action.title}
-                  </Text>
-                  <Text style={[styles.actionDetail, { color: theme.textSecondary }]}>
-                    {action.detail}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
-              </Pressable>
-            ))}
+            {actions.map((action) => {
+              const tool = cueTools.find((item) => item.id === action.toolId);
+              if (!tool) return null;
+              return (
+                <Pressable
+                  key={action.id}
+                  accessibilityRole="button"
+                  onPress={() => activateAction(action.id)}
+                  style={styles.actionRow}>
+                  <Ionicons
+                    name={tool.icon}
+                    size={20}
+                    color={tokens.ai.toolTints[tool.tint]}
+                    style={styles.actionIcon}
+                  />
+                  <View style={styles.actionCopy}>
+                    <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
+                      {action.title}
+                    </Text>
+                    <Text style={[styles.actionDetail, { color: theme.textSecondary }]}>
+                      {action.detail}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={15} color={theme.textSecondary} />
+                </Pressable>
+              );
+            })}
           </ScrollView>
           </Animated.View>
         ) : null}
@@ -449,10 +464,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 2,
   },
-  actionEmoji: {
+  actionIcon: {
     width: 23,
     textAlign: 'center',
-    fontSize: 19,
   },
   actionTitle: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   Image,
   Platform,
@@ -66,11 +66,30 @@ type ChatComposerProps = {
   onSelectTool: (tool: ComposerToolId) => void;
 };
 
-const modeLabels: Record<CueToolMode, { emoji: string; label: string }> = {
-  chat_rizz: { emoji: '⚡', label: 'Reply Helper' },
-  summarize: { emoji: '📝', label: 'Summarize' },
-  screen_qa: { emoji: '🔍', label: 'Explain' },
-  live_playground: { emoji: '📱', label: 'Live Playground' },
+const modeLabels: Record<
+  CueToolMode,
+  { icon: ComponentProps<typeof Ionicons>['name']; label: string; color: string }
+> = {
+  chat_rizz: {
+    icon: 'chatbubble-ellipses-outline',
+    label: 'Reply Helper',
+    color: tokens.ai.toolTints.reply,
+  },
+  summarize: {
+    icon: 'reader-outline',
+    label: 'Summarize',
+    color: tokens.ai.toolTints.summarize,
+  },
+  screen_qa: {
+    icon: 'bulb-outline',
+    label: 'Explain',
+    color: tokens.ai.toolTints.explain,
+  },
+  live_playground: {
+    icon: 'phone-portrait-outline',
+    label: 'Live Playground',
+    color: tokens.ai.sapphireCore,
+  },
 };
 
 export function ChatComposer({
@@ -120,8 +139,12 @@ export function ChatComposer({
         ]}>
         {activeMode ? (
           <View style={[styles.modeBadge, { backgroundColor: theme.ai.softTint }]}>
-            <Text style={styles.modeEmoji}>{modeLabels[activeMode].emoji}</Text>
-            <Text style={[styles.modeBadgeText, { color: theme.accentPrimary }]}>
+            <Ionicons
+              name={modeLabels[activeMode].icon}
+              size={14}
+              color={modeLabels[activeMode].color}
+            />
+            <Text style={[styles.modeBadgeText, { color: modeLabels[activeMode].color }]}>
               {modeLabels[activeMode].label}
             </Text>
             <SpringButton
@@ -260,9 +283,6 @@ const styles = StyleSheet.create({
     minHeight: 25,
     gap: 5,
     marginBottom: 1,
-  },
-  modeEmoji: {
-    fontSize: 12,
   },
   modeBadgeText: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,

@@ -48,11 +48,16 @@ export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
           <PressableCard
             key={tool.id}
             accessibilityRole="button"
-            accessibilityLabel={`${tool.emoji} ${tool.title}`}
+            accessibilityLabel={tool.title}
             onPress={() => onSelect(tool.id)}
             style={styles.rowOuter}>
             <View style={[styles.row, { borderColor: theme.borderSubtle }]}>
-              <Text style={styles.emoji}>{tool.emoji}</Text>
+              <Ionicons
+                name={tool.icon}
+                size={19}
+                color={tokens.ai.toolTints[tool.tint]}
+                style={styles.toolIcon}
+              />
               <Text numberOfLines={1} style={[styles.label, { color: theme.textPrimary }]}>
                 {tool.title}
               </Text>
@@ -129,9 +134,8 @@ const styles = StyleSheet.create({
     fontFamily: tokens.typography.fontFamily.bodyMedium,
     fontSize: tokens.typography.size.small,
   },
-  emoji: {
+  toolIcon: {
     width: 23,
     textAlign: 'center',
-    fontSize: 18,
   },
 });

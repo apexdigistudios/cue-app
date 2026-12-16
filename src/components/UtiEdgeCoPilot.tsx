@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef, RefObject } from 'react';
@@ -47,13 +48,29 @@ const radialToolIds: CueToolId[] = [
   'reply-helper',
   'fact-check',
 ];
-const radialNodePositions = [
-  { right: 59, top: 10 },
-  { right: 76, top: 37 },
-  { right: 82, top: 66 },
-  { right: 76, top: 95 },
-  { right: 59, top: 122 },
-];
+const ARC_WIDTH = 285;
+const ARC_HEIGHT = 270;
+const ARC_CENTER_X = ARC_WIDTH - 24;
+const ARC_CENTER_Y = ARC_HEIGHT / 2;
+const NODE_SIZE = 46;
+const NODE_LABEL_WIDTH = 108;
+const NODE_LABEL_HEIGHT = 22;
+const NODE_LABEL_GAP = 6;
+const RADIAL_RADIUS = 112;
+const RADIAL_ANGLES = [-72, -36, 0, 36, 72];
+const radialNodeGeometry = RADIAL_ANGLES.map((angle) => {
+  const radians = (angle * Math.PI) / 180;
+  const centerX = ARC_CENTER_X - RADIAL_RADIUS * Math.cos(radians);
+  const centerY = ARC_CENTER_Y + RADIAL_RADIUS * Math.sin(radians);
+  const left = centerX - NODE_SIZE / 2;
+  const top = centerY - NODE_SIZE / 2;
+  return {
+    left,
+    top,
+    labelTop: (NODE_SIZE - NODE_LABEL_HEIGHT) / 2,
+    labelRight: NODE_SIZE + NODE_LABEL_GAP,
+  };
+});
 const replySuggestions = ['Make it more playful', 'Keep it casual', 'Give me a bolder option'];
 
 function formatResponse(response: CueResponse) {
@@ -89,8 +106,28 @@ export function UtiEdgeCoPilot({
   const [error, setError] = useState('');
   const [handleHighlighted, setHandleHighlighted] = useState(false);
   const requestId = useRef(0);
-  const positionY = useSharedValue(Math.max(56, (screenHeight - 54) / 2));
+  const minimumHandleY = Math.min(ARC_HEIGHT - ARC_CENTER_Y - 27, (screenHeight - 54) / 2);
+  const maximumHandleY = Math.max(minimumHandleY, screenHeight - (ARC_HEIGHT - ARC_CENTER_Y + 27));
+  const initialHandleY = Math.max(
+    minimumHandleY,
+    Math.min(maximumHandleY, (screenHeight - 54) / 2),
+  );
+  const positionY = useSharedValue(initialHandleY);
   const dragStartY = useSharedValue(0);
+  const isLightTheme = theme.mode === 'light';
+  const glassFill = isLightTheme
+    ? tokens.colors.effects.liquidGlassLightFill
+    : tokens.colors.effects.liquidGlassDarkFill;
+  const glassSpecular = isLightTheme
+    ? tokens.colors.effects.liquidGlassLightSpecular
+    : tokens.colors.effects.liquidGlassDarkSpecular;
+  const glassRim = isLightTheme
+    ? tokens.colors.effects.liquidGlassLightRim
+    : tokens.colors.effects.liquidGlassDarkRim;
+  const glassHairline = isLightTheme
+    ? tokens.colors.effects.liquidGlassLightHairline
+    : tokens.colors.effects.liquidGlassDarkHairline;
+  const specularGradient = [glassSpecular, tokens.colors.effects.transparentWhite] as const;
 
   const drag = usePanGesture({
     minDistance: 5,
@@ -102,14 +139,14 @@ export function UtiEdgeCoPilot({
     onUpdate: (event) => {
       'worklet';
       positionY.value = Math.max(
-        56,
-        Math.min(screenHeight - 110, dragStartY.value + event.translationY),
+        minimumHandleY,
+        Math.min(maximumHandleY, dragStartY.value + event.translationY),
       );
     },
     onDeactivate: () => {
       'worklet';
       positionY.value = withSpring(
-        Math.max(56, Math.min(screenHeight - 110, positionY.value)),
+        Math.max(minimumHandleY, Math.min(maximumHandleY, positionY.value)),
         { damping: 20, stiffness: 260 },
       );
     },
@@ -122,7 +159,7 @@ export function UtiEdgeCoPilot({
     transform: [{ translateY: positionY.value }],
   }), [handleHighlighted]);
   const arcPositionStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: positionY.value - 61 }],
+    transform: [{ translateY: positionY.value - (ARC_HEIGHT / 2 - 27) }],
   }));
   const responseBlocks = response.split(/\n{2,}/).filter(Boolean);
 
@@ -260,12 +297,19 @@ export function UtiEdgeCoPilot({
                 style={[
                   styles.edgePill,
                   {
-                    backgroundColor: theme.surfaceElevated,
-                    borderColor: theme.borderSubtle,
+                    backgroundColor: glassFill,
+                    borderColor: glassHairline,
                     shadowColor: theme.accentPrimary,
                   },
-                ]}
-              />
+                ]}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={specularGradient}
+                  start={{ x: 0.4, y: 0 }}
+                  end={{ x: 0.8, y: 1 }}
+                  style={styles.edgePillHighlight}
+                />
+              </View>
             </Pressable>
           </Animated.View>
         </GestureDetector>
@@ -284,11 +328,22 @@ export function UtiEdgeCoPilot({
               style={[
                 styles.edgeHub,
                 {
-                  backgroundColor: theme.surfaceElevated,
-                  borderColor: theme.borderSubtle,
+                  backgroundColor: glassFill,
+                  borderColor: glassHairline,
                   shadowColor: theme.accentPrimary,
                 },
               ]}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={specularGradient}
+                start={{ x: 0.35, y: 0 }}
+                end={{ x: 0.8, y: 1 }}
+                style={styles.hubHighlight}
+              />
+              <View
+                pointerEvents="none"
+                style={[styles.hubRim, { borderColor: glassRim }]}
+              />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close Utipal tools"
@@ -305,17 +360,73 @@ export function UtiEdgeCoPilot({
                   key={tool.id}
                   entering={FadeInDown.delay(index * 28).springify()}
                   exiting={FadeOut.duration(100)}
-                  style={[styles.toolNode, radialNodePositions[index]]}>
+                  style={[
+                    styles.toolNodeWrap,
+                    {
+                      left: radialNodeGeometry[index].left,
+                      top: radialNodeGeometry[index].top,
+                    },
+                  ]}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Run ${tool.title}`}
                     onPress={() => void runTool(tool.id)}
                     style={[
                       styles.toolNodeButton,
-                      { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
+                      {
+                        backgroundColor: glassFill,
+                        borderColor: glassHairline,
+                        shadowColor: tokens.colors.effects.liquidGlassShadow,
+                      },
                     ]}>
-                    <Text style={styles.toolEmoji}>{tool.emoji}</Text>
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={specularGradient}
+                      start={{ x: 0.35, y: 0 }}
+                      end={{ x: 0.8, y: 1 }}
+                      style={styles.toolNodeHighlight}
+                    />
+                    <View
+                      pointerEvents="none"
+                      style={[styles.toolNodeRim, { borderColor: glassRim }]}
+                    />
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.toolIconTint,
+                        { backgroundColor: tokens.ai.toolTintSurfaces[tool.tint] },
+                      ]}>
+                      <Ionicons
+                        name={tool.icon}
+                        size={20}
+                        color={tokens.ai.toolTints[tool.tint]}
+                      />
+                    </View>
                   </Pressable>
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      styles.toolLabel,
+                      {
+                        top: radialNodeGeometry[index].labelTop,
+                        right: radialNodeGeometry[index].labelRight,
+                        backgroundColor: glassFill,
+                        borderColor: glassHairline,
+                      },
+                    ]}>
+                    <LinearGradient
+                      pointerEvents="none"
+                      colors={specularGradient}
+                      start={{ x: 0.5, y: 0 }}
+                      end={{ x: 0.5, y: 1 }}
+                      style={styles.labelHighlight}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.toolLabelText, { color: theme.textPrimary }]}>
+                      {tool.title}
+                    </Text>
+                  </View>
                 </Animated.View>
               );
             })}
@@ -477,23 +588,29 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: tokens.radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderRightWidth: 0,
-    shadowOpacity: 0.45,
-    shadowRadius: 9,
+    overflow: 'hidden',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
     shadowOffset: { width: -2, height: 0 },
-    elevation: 5,
+    elevation: 6,
+  },
+  edgePillHighlight: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: tokens.radius.pill,
+    borderBottomLeftRadius: tokens.radius.pill,
   },
   arcWrapper: {
     position: 'absolute',
     top: 0,
     right: 0,
-    width: 148,
-    height: 176,
+    width: ARC_WIDTH,
+    height: ARC_HEIGHT,
     zIndex: 11,
   },
   edgeHub: {
     position: 'absolute',
     right: 0,
-    top: 44,
+    top: ARC_CENTER_Y - 44,
     width: 48,
     height: 88,
     alignItems: 'center',
@@ -502,33 +619,86 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 44,
     borderWidth: StyleSheet.hairlineWidth,
     borderRightWidth: 0,
-    shadowOpacity: 0.36,
-    shadowRadius: 12,
-    shadowOffset: { width: -2, height: 0 },
-    elevation: 6,
+    ...tokens.elevation.liquidGlass,
+  },
+  hubHighlight: {
+    ...StyleSheet.absoluteFill,
+    borderTopLeftRadius: 44,
+    borderBottomLeftRadius: 44,
+  },
+  hubRim: {
+    ...StyleSheet.absoluteFill,
+    top: 4,
+    bottom: 4,
+    left: 4,
+    borderWidth: tokens.borders.luminousRim,
+    borderRightWidth: 0,
+    borderTopLeftRadius: 40,
+    borderBottomLeftRadius: 40,
   },
   hubClose: {
+    zIndex: 1,
     width: 40,
     height: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
   closeGlyph: { fontFamily: typography.body, fontSize: 28, lineHeight: 34 },
-  toolNode: { position: 'absolute', width: 44, height: 44 },
+  toolNodeWrap: {
+    position: 'absolute',
+    width: NODE_SIZE,
+    height: NODE_SIZE,
+    zIndex: 1,
+  },
   toolNodeButton: {
-    width: 44,
-    height: 44,
+    width: NODE_SIZE,
+    height: NODE_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: tokens.radius.pill,
-    shadowColor: tokens.colors.effects.shadow,
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
+    ...tokens.elevation.liquidGlass,
   },
-  toolEmoji: { fontSize: 19 },
+  toolNodeHighlight: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: tokens.radius.pill,
+  },
+  toolNodeRim: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: tokens.borders.luminousRim,
+    borderRadius: tokens.radius.pill,
+  },
+  toolIconTint: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: tokens.radius.pill,
+  },
+  toolLabel: {
+    position: 'absolute',
+    width: NODE_LABEL_WIDTH,
+    height: NODE_LABEL_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
+  },
+  labelHighlight: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: tokens.radius.pill,
+  },
+  toolLabelText: {
+    zIndex: 1,
+    maxWidth: '100%',
+    paddingHorizontal: tokens.spacing.xs,
+    fontFamily: typography.bodyMedium,
+    fontSize: 10,
+    fontWeight: '600',
+    lineHeight: 12,
+    textAlign: 'center',
+  },
   sheetBackdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: tokens.colors.effects.backdrop,

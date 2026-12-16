@@ -51,16 +51,15 @@ import { tokens } from '@/theme/tokens';
 
 type HomeAction = {
   label: string;
-  emoji: string;
   tool?: CueToolId;
 };
 
 const quickActions: HomeAction[] = [
-  { label: 'Explain View', emoji: '🔍', tool: 'explain' },
-  { label: 'Reply Helper', emoji: '⚡', tool: 'reply-helper' },
-  { label: 'Summarize', emoji: '📝', tool: 'summarize' },
-  { label: 'Translate', emoji: '🌐', tool: 'translate' },
-  { label: 'All Tools', emoji: '🧰' },
+  { label: 'Explain View', tool: 'explain' },
+  { label: 'Reply Helper', tool: 'reply-helper' },
+  { label: 'Summarize', tool: 'summarize' },
+  { label: 'Translate', tool: 'translate' },
+  { label: 'All Tools' },
 ];
 
 function createMessageId() {
@@ -314,8 +313,8 @@ export default function HomeScreen() {
     setCapturing(true);
     setNotice(
       selectedImage
-        ? `${tool.emoji} Using the image you attached for ${tool.title}…`
-        : `${tool.emoji} Capturing the visible Utipal screen for ${tool.title}…`,
+        ? `Using the image you attached for ${tool.title}…`
+        : `Capturing the visible Utipal screen for ${tool.title}…`,
     );
     setActiveMode(
       tool.mode === 'chat_rizz' || tool.mode === 'screen_qa' || tool.mode === 'summarize'
@@ -327,7 +326,7 @@ export default function HomeScreen() {
       const image = selectedImage ?? await captureVisibleScreen();
       if (requestSequence.current !== captureRequestId) return;
       setSelectedImage(image);
-      setNotice(`${tool.emoji} Snapshot added to chat. Utipal is running ${tool.title}…`);
+      setNotice(`Snapshot added to chat. Utipal is running ${tool.title}…`);
       captureInProgress.current = false;
       setCapturing(false);
       const taskPrompt = prompt.trim()
@@ -477,30 +476,39 @@ export default function HomeScreen() {
                   <View style={[styles.headlineAccent, { backgroundColor: theme.accentPrimary }]} />
                 </View>
                 <View style={[styles.actionsRow, { columnGap: actionGap }]}>
-                  {quickActions.map((action) => (
-                    <Pressable
-                      key={action.label}
-                      accessibilityRole="button"
-                      accessibilityLabel={action.label}
-                      disabled={loading || capturing}
-                      onPress={() => {
-                        if (action.tool) void runTool(action.tool);
-                        else setDrawerVisible(true);
-                      }}
-                      style={({ pressed }) => [
-                        styles.actionItem,
-                        { width: actionWidth, opacity: pressed ? 0.62 : 1 },
-                      ]}>
-                      <View style={styles.actionInner}>
-                        <Text style={styles.actionEmoji}>{action.emoji}</Text>
-                        <Text
-                          numberOfLines={2}
-                          style={[styles.actionLabel, { color: theme.textSecondary }]}>
-                          {action.label}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ))}
+                  {quickActions.map((action) => {
+                    const tool = action.tool
+                      ? cueTools.find((item) => item.id === action.tool)
+                      : undefined;
+                    return (
+                      <Pressable
+                        key={action.label}
+                        accessibilityRole="button"
+                        accessibilityLabel={action.label}
+                        disabled={loading || capturing}
+                        onPress={() => {
+                          if (action.tool) void runTool(action.tool);
+                          else setDrawerVisible(true);
+                        }}
+                        style={({ pressed }) => [
+                          styles.actionItem,
+                          { width: actionWidth, opacity: pressed ? 0.62 : 1 },
+                        ]}>
+                        <View style={styles.actionInner}>
+                          <Ionicons
+                            name={tool?.icon ?? 'grid-outline'}
+                            size={23}
+                            color={tool ? tokens.ai.toolTints[tool.tint] : theme.textSecondary}
+                          />
+                          <Text
+                            numberOfLines={2}
+                            style={[styles.actionLabel, { color: theme.textSecondary }]}>
+                            {action.label}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </Animated.View>
             ) : (
@@ -574,9 +582,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-  },
-  actionEmoji: {
-    fontSize: 20,
   },
   safeArea: {
     flex: 1,

@@ -385,7 +385,7 @@ export function CueSideDrawer({
                     exiting={FadeOutUp.duration(130)}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={`${tool.emoji} ${tool.title}`}
+                      accessibilityLabel={tool.title}
                       disabled={busy}
                       onPress={() => {
                         onClose();
@@ -396,7 +396,12 @@ export function CueSideDrawer({
                         { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
                         busy ? styles.disabled : null,
                       ]}>
-                      <Text style={styles.toolEmoji}>{tool.emoji}</Text>
+                      <Ionicons
+                        name={tool.icon}
+                        size={18}
+                        color={tokens.ai.toolTints[tool.tint]}
+                        style={styles.toolIcon}
+                      />
                       <Text numberOfLines={1} style={[styles.toolTitle, { color: theme.textPrimary }]}>
                         {tool.title}
                       </Text>
@@ -705,10 +710,9 @@ const styles = StyleSheet.create({
     fontFamily: tokens.typography.fontFamily.bodyMedium,
     fontSize: tokens.typography.size.caption,
   },
-  toolEmoji: {
+  toolIcon: {
     width: 25,
     textAlign: 'center',
-    fontSize: 17,
   },
   toolTitle: {
     flex: 1,

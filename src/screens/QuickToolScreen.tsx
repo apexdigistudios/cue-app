@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FrostedIcon } from '@/components/FrostedIcon';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import {
   sendCueRequest,
@@ -47,7 +46,11 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const isChat = mode === 'chat';
-  const emoji = isChat ? '⚡' : '📝';
+  const heroIcon = isChat ? 'chatbubble-ellipses-outline' : 'reader-outline';
+  const heroTint = isChat ? tokens.ai.toolTints.reply : tokens.ai.toolTints.summarize;
+  const heroTintSurface = isChat
+    ? tokens.ai.toolTintSurfaces.reply
+    : tokens.ai.toolTintSurfaces.summarize;
   const title = isChat ? 'Chat & Rizz Helper' : 'Quick Summarizer';
   const run = async () => {
     if (loading) return;
@@ -113,7 +116,9 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.heroRow}>
-            <FrostedIcon emoji={emoji} size={60} />
+            <View style={[styles.heroIcon, { backgroundColor: heroTintSurface }]}>
+              <Ionicons name={heroIcon} size={28} color={heroTint} />
+            </View>
             <View style={styles.heroCopy}>
               <Text style={[styles.eyebrow, { color: theme.accentPrimary }]}>
                 {isChat ? 'FIND YOUR WORDS' : 'GET THE MAIN IDEA'}
@@ -334,6 +339,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
+  },
+  heroIcon: {
+    width: 60,
+    height: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: tokens.spacing.hairline,
+    borderColor: tokens.colors.effects.glassBorderLight,
+    borderRadius: tokens.radius.lg,
+    borderCurve: 'continuous',
   },
   heroCopy: {
     flex: 1,
