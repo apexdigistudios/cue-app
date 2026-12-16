@@ -54,7 +54,7 @@ const themeModes: { id: ThemeId; icon: 'moon-outline' | 'sunny-outline' | 'phone
 ];
 
 function userLabel(session: Session | null) {
-  if (!session) return 'Try Cue without an account';
+  if (!session) return 'Try Utipal without an account';
   const metadata = session.user.user_metadata;
   const name =
     typeof metadata.full_name === 'string'
@@ -62,7 +62,7 @@ function userLabel(session: Session | null) {
       : typeof metadata.name === 'string'
         ? metadata.name
         : '';
-  return name || session.user.email || 'Cue account';
+  return name || session.user.email || 'Utipal account';
 }
 
 function avatarUri(session: Session | null) {
@@ -222,7 +222,7 @@ export function CueSideDrawer({
               },
             ]}>
             <View style={styles.header}>
-              <Text style={[styles.brand, { color: theme.textPrimary }]}>Cue</Text>
+              <Text style={[styles.brand, { color: theme.textPrimary }]}>Utipal</Text>
               <PressableCard
                 accessibilityRole="button"
                 accessibilityLabel="Close navigation drawer"
@@ -372,7 +372,7 @@ export function CueSideDrawer({
               ) : null}
 
               <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Cue Tools</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>Utipal Tools</Text>
               </View>
               <View style={styles.toolsGrid}>
                 {visibleTools.map((tool, index) => (
@@ -408,7 +408,7 @@ export function CueSideDrawer({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
-                    cueToolsExpanded ? 'Show fewer Cue tools' : 'Show more Cue tools'
+                    cueToolsExpanded ? 'Show fewer Utipal tools' : 'Show more Utipal tools'
                   }
                   onPress={() => setCueToolsExpanded((expanded) => !expanded)}
                   style={styles.listToggle}>
@@ -428,7 +428,7 @@ export function CueSideDrawer({
                 </Pressable>
               ) : null}
               <Text style={[styles.toolHint, { color: theme.textSecondary }]}>
-                Tools analyze Cue&apos;s current view. Attach a screenshot from Photos to analyze
+                Tools analyze Utipal&apos;s current view. Attach a screenshot from Photos to analyze
                 something in another app.
               </Text>
             </ScrollView>
@@ -490,7 +490,7 @@ export function CueSideDrawer({
                 {env.supabaseConfigured ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={session ? 'Sign out of Cue' : 'Sign in with Google'}
+                    accessibilityLabel={session ? 'Sign out of Utipal' : 'Sign in with Google'}
                     disabled={actionLoading}
                     onPress={() => void runAuthAction()}
                     style={styles.authButton}>

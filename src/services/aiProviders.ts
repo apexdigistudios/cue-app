@@ -72,7 +72,7 @@ export const aiProviderRegistry: Record<Exclude<CueAIProvider, 'custom'>, AIProv
     apiKey: '',
     textModel: 'openai/gpt-4o-mini',
     visionModel: 'openai/gpt-4o-mini',
-    extraHeaders: { 'X-Title': 'Cue' },
+    extraHeaders: { 'X-Title': 'Utipal' },
   },
   openai: {
     name: 'OpenAI',
@@ -174,7 +174,7 @@ export async function callOpenAICompatibleChat(
   if (!config.apiKey) {
     throw new CueServiceError(
       'provider_not_configured',
-      'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Cue.',
+      'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Utipal.',
     );
   }
 

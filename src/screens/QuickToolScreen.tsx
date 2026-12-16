@@ -125,7 +125,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
           </View>
           <Text style={[styles.description, { color: theme.textSecondary }]}>
             {isChat
-              ? 'Paste the message or conversation context and Cue will create three reply options in your chosen tone.'
+              ? 'Paste the message or conversation context and Utipal will create three reply options in your chosen tone.'
               : 'Paste an article, passage, or excerpt to get a concise TL;DR and structured key takeaways.'}
           </Text>
           <TextInput
@@ -197,7 +197,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
                 <Ionicons name="sparkles-outline" size={16} color={tokens.ai.onAccent} />
               )}
               <Text style={styles.runText}>
-                {loading ? 'Cue is thinking…' : isChat ? 'Generate reply ideas' : 'Summarize with Cue'}
+                {loading ? 'Utipal is thinking…' : isChat ? 'Generate reply ideas' : 'Summarize with Utipal'}
               </Text>
             </LinearGradient>
           </Pressable>
@@ -271,7 +271,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
                 </View>
               ) : (
                 <Text style={[styles.resultText, { color: theme.textPrimary }]}>
-                  Cue returned a response for a different mode.
+                  Utipal returned a response for a different mode.
                 </Text>
               )}
             </View>
@@ -281,7 +281,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
           <View style={[styles.disclaimer, { backgroundColor: theme.surface }]}>
             <Ionicons name="information-circle-outline" size={16} color={theme.accentPrimary} />
             <Text style={[styles.disclaimerText, { color: theme.textSecondary }]}>
-              Your text is sent securely to Cue’s configured AI provider for processing.
+              Your text is sent securely to Utipal’s configured AI provider for processing.
             </Text>
           </View>
         </ScrollView>

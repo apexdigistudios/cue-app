@@ -29,10 +29,10 @@ export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
         { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
       ]}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.textPrimary }]}>Cue tools</Text>
+        <Text style={[styles.title, { color: theme.textPrimary }]}>Utipal tools</Text>
         <PressableCard
           accessibilityRole="button"
-          accessibilityLabel="Close Cue tools"
+          accessibilityLabel="Close Utipal tools"
           onPress={onClose}
           style={styles.closeButton}>
           <View style={styles.closeButtonInner}>

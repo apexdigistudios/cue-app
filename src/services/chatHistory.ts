@@ -65,10 +65,10 @@ async function readLocalConversations(): Promise<StoredCueConversation[]> {
   try {
     value = JSON.parse(raw) as unknown;
   } catch {
-    throw new Error('Cue could not read saved conversations from this device.');
+    throw new Error('Utipal could not read saved conversations from this device.');
   }
   if (!Array.isArray(value) || !value.every(isStoredConversation)) {
-    throw new Error('Cue found invalid saved conversation data on this device.');
+    throw new Error('Utipal found invalid saved conversation data on this device.');
   }
   return value;
 }

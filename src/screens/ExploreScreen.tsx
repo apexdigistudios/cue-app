@@ -114,10 +114,10 @@ export default function ExploreScreen() {
               MORE WAYS TO MAKE IT CLICK
             </Text>
             <Text style={[styles.heroTitle, { color: theme.textPrimary }]}>
-              Unlock Cue Power
+              Unlock Utipal Power
             </Text>
             <Text style={[styles.heroDescription, { color: theme.textSecondary }]}>
-              From screen awareness to instant replies, discover everything Cue can do.
+              From screen awareness to instant replies, discover everything Utipal can do.
             </Text>
             <Pressable
               accessibilityRole="button"

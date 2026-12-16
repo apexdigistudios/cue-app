@@ -24,7 +24,7 @@ export type CueFeature = {
 export const cueFeatures: Record<CueFeatureId, CueFeature> = {
   'screen-qa': {
     title: 'Screen Q&A',
-    description: 'Ask Cue about what is on screen and get a clear answer in context.',
+    description: 'Ask Utipal about what is on screen and get a clear answer in context.',
     emoji: '🔍',
   },
   'chat-rizz': {
@@ -79,11 +79,11 @@ export const cueFeatures: Record<CueFeatureId, CueFeature> = {
   },
   'quick-launcher': {
     title: 'Quick Launcher',
-    description: 'Jump straight into the Cue feature you need.',
+    description: 'Jump straight into the Utipal feature you need.',
     emoji: '🧭',
   },
   tools: {
-    title: 'Cue Tools',
+    title: 'Utipal Tools',
     description: 'Explore a growing set of quick utilities built around your screen.',
     emoji: '🧰',
   },

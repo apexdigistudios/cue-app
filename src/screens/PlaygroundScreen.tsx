@@ -1,12 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { captureRef } from 'react-native-view-shot';
-import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,17 +12,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
 
-import { CueOrb } from '@/components/CueOrb';
-import { RichMessageContent } from '@/components/RichMessageContent';
-import { getCueErrorMessage } from '@/services/serviceErrors';
-import { sendCueRequest, type CueResponse } from '@/services/aiService';
-import { cueTools, type CueToolId } from '@/tools';
+import { UtiEdgeCoPilot } from '@/components/UtiEdgeCoPilot';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
@@ -56,7 +44,7 @@ const demoApps: DemoApp[] = [
     icon: 'chatbubble-ellipses',
     context: 'Group chat with Maya and Jordan. Maya writes: “We should do something spontaneous this weekend.” Jordan says: “I’m in, but someone else has to pick the plan this time 😅”.',
     title: 'Weekend plans',
-    body: 'Maya: We should do something spontaneous this weekend.\n\nJordan: I’m in, but someone else has to pick the plan this time 😅\n\nMaya: Cue, you’re usually good at this. Any ideas?',
+    body: 'Maya: We should do something spontaneous this weekend.\n\nJordan: I’m in, but someone else has to pick the plan this time 😅\n\nMaya: Utipal, you’re usually good at this. Any ideas?',
   },
   {
     id: 'gistme',
@@ -117,18 +105,6 @@ const demoApps: DemoApp[] = [
 ];
 
 const dockApps: DemoAppId[] = ['messages', 'safari', 'mail', 'notes'];
-const spring = { damping: 20, stiffness: 260, mass: 0.8 };
-
-function formatResponse(response: CueResponse) {
-  if (response.mode === 'summarize') {
-    return `## TL;DR\n${response.tldr}\n\n## Key takeaways\n${response.bullets.map((item) => `- ${item}`).join('\n')}`;
-  }
-  if (response.mode === 'chat_rizz') {
-    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Cue’s tip:** ${response.tip}`;
-  }
-  return response.answer;
-}
-
 function DemoAppBody({
   app,
   theme,
@@ -152,7 +128,7 @@ function DemoAppBody({
         </View>
         <View style={[styles.chatBubble, styles.incomingBubble, { backgroundColor: theme.surface }]}>
           <Text style={[styles.phoneBody, { color: theme.textPrimary }]}>
-            Cue, you’re usually good at this. Any ideas?
+            Utipal, you’re usually good at this. Any ideas?
           </Text>
         </View>
         <View style={styles.fakeMessageInput}>
@@ -227,94 +203,9 @@ export default function PlaygroundScreen() {
   const displayHeight = phoneHeight - 14;
   const phoneScreenRef = useRef<ComponentRef<typeof View> | null>(null);
   const [activeAppId, setActiveAppId] = useState<DemoAppId | 'home'>('home');
-  const [copilotVisible, setCopilotVisible] = useState(false);
-  const [response, setResponse] = useState<string>();
-  const [activeTool, setActiveTool] = useState<CueToolId>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const app = demoApps.find((item) => item.id === activeAppId);
-  const bubbleSize = 48;
-  const bubbleX = useSharedValue(displayWidth - bubbleSize - 7);
-  const bubbleY = useSharedValue(displayHeight * 0.53);
-  const startX = useSharedValue(0);
-  const startY = useSharedValue(0);
-
-  const drag = usePanGesture({
-    minDistance: 6,
-    runOnJS: false,
-    onActivate: () => {
-      'worklet';
-      startX.value = bubbleX.value;
-      startY.value = bubbleY.value;
-    },
-    onUpdate: (event) => {
-      'worklet';
-      bubbleX.value = Math.max(
-        0,
-        Math.min(displayWidth - bubbleSize, startX.value + event.translationX),
-      );
-      bubbleY.value = Math.max(
-        48,
-        Math.min(displayHeight - bubbleSize - 20, startY.value + event.translationY),
-      );
-    },
-    onDeactivate: () => {
-      'worklet';
-      bubbleX.value = withSpring(
-        bubbleX.value < displayWidth / 2 ? 7 : displayWidth - bubbleSize - 7,
-        spring,
-      );
-      bubbleY.value = withSpring(
-        Math.max(48, Math.min(displayHeight - bubbleSize - 20, bubbleY.value)),
-        spring,
-      );
-    },
-  });
-
-  const bubblePosition = useAnimatedStyle(() => ({
-    transform: [{ translateX: bubbleX.value }, { translateY: bubbleY.value }],
-  }));
-
-  const runTool = async (toolId: CueToolId) => {
-    if (busy) return;
-    const tool = cueTools.find((item) => item.id === toolId);
-    if (!tool) return;
-    setBusy(true);
-    setError('');
-    setResponse(undefined);
-    setActiveTool(toolId);
-    try {
-      const viewport = phoneScreenRef.current;
-      if (!viewport) throw new Error('The iPhone preview is not ready to capture yet.');
-      const imageBase64 = await captureRef(viewport, {
-        format: 'jpg',
-        quality: 0.72,
-        result: 'data-uri',
-      });
-      if (!imageBase64.startsWith('data:image/')) {
-        throw new Error('Cue could not capture the simulated iPhone screen.');
-      }
-      const result = await sendCueRequest({
-        mode: tool.mode,
-        userPrompt: tool.prompt,
-        screenText:
-          app?.context ??
-          'Simulated iPhone home screen with the time and weather widget, app grid, and dock.',
-        imageBase64,
-      });
-      setResponse(formatResponse(result.response));
-    } catch (cause: unknown) {
-      setError(getCueErrorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const openApp = (id: DemoAppId) => {
     setActiveAppId(id);
-    setCopilotVisible(false);
-    setResponse(undefined);
-    setError('');
   };
 
   return (
@@ -331,7 +222,7 @@ export default function PlaygroundScreen() {
           <View style={styles.headerCopy}>
             <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>iPhone Playground</Text>
             <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
-              Try Cue on a simulated screen
+              Try Utipal on a simulated screen
             </Text>
           </View>
         </View>
@@ -447,114 +338,19 @@ export default function PlaygroundScreen() {
                   <View style={[styles.homeIndicator, { backgroundColor: theme.textPrimary }]} />
                 </LinearGradient>
               </View>
-              {copilotVisible ? (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close Cue co-pilot"
-                    onPress={() => setCopilotVisible(false)}
-                    style={styles.coPilotScrim}
-                  />
-                  <View
-                    style={[
-                      styles.coPilotPanel,
-                      { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
-                    ]}>
-                    <View style={styles.coPilotHeading}>
-                      <View style={styles.coPilotTitleGroup}>
-                        <CueOrb size={26} mood="curious" accessibilityLabel="Cue" />
-                        <View>
-                          <Text style={[styles.coPilotTitle, { color: theme.textPrimary }]}>Cue</Text>
-                          <Text style={[styles.coPilotSubtitle, { color: theme.textSecondary }]}>
-                            This iPhone screen is your context
-                          </Text>
-                        </View>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Close Cue co-pilot"
-                        onPress={() => setCopilotVisible(false)}>
-                        <Ionicons name="close" size={20} color={theme.textSecondary} />
-                      </Pressable>
-                    </View>
-                    <ScrollView
-                      horizontal
-                      contentContainerStyle={styles.toolChips}
-                      showsHorizontalScrollIndicator={false}>
-                      {(['summarize', 'reply-helper', 'translate', 'explain', 'fact-check'] as CueToolId[]).map((id) => {
-                        const tool = cueTools.find((item) => item.id === id);
-                        if (!tool) return null;
-                        return (
-                          <Pressable
-                            key={id}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${tool.emoji} ${tool.title}`}
-                            disabled={busy}
-                            onPress={() => void runTool(id)}
-                            style={[
-                              styles.toolChip,
-                              {
-                                backgroundColor: activeTool === id ? theme.ai.softTint : theme.surface,
-                                borderColor: activeTool === id ? theme.accentPrimary : theme.borderSubtle,
-                              },
-                            ]}>
-                            <Text style={styles.toolEmoji}>{tool.emoji}</Text>
-                            <Text style={[styles.toolChipLabel, { color: theme.textPrimary }]}>
-                              {tool.title.split(' / ')[0]}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
-                    {busy ? (
-                      <View style={styles.loadingRow}>
-                        <ActivityIndicator color={theme.accentPrimary} />
-                        <Text style={[styles.coPilotSubtitle, { color: theme.textSecondary }]}>
-                          Capturing this iPhone screen and asking Cue…
-                        </Text>
-                      </View>
-                    ) : null}
-                    {error ? (
-                      <Text accessibilityRole="alert" style={[styles.errorText, { color: theme.warning }]}>
-                        {error}
-                      </Text>
-                    ) : null}
-                    {response ? (
-                      <ScrollView style={styles.responseScroll} showsVerticalScrollIndicator={false}>
-                        <RichMessageContent content={response} />
-                      </ScrollView>
-                    ) : (
-                      <Text style={[styles.coPilotHint, { color: theme.textSecondary }]}>
-                        Choose a tool to capture the simulated screen and run a real Cue analysis.
-                      </Text>
-                    )}
-                  </View>
-                </>
-              ) : null}
-              {!copilotVisible ? (
-                <View style={styles.bubbleLayer} pointerEvents="box-none">
-                  <GestureDetector gesture={drag}>
-                    <Animated.View style={[styles.bubblePosition, bubblePosition]}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Open Cue co-pilot"
-                        onPress={() => setCopilotVisible(true)}>
-                        <CueOrb
-                          size={bubbleSize}
-                          mood={app ? 'curious' : 'idle'}
-                          interactive={false}
-                          accessibilityLabel="Cue floating bubble"
-                        />
-                      </Pressable>
-                    </Animated.View>
-                  </GestureDetector>
-                </View>
-              ) : null}
+              <UtiEdgeCoPilot
+                captureTarget={phoneScreenRef}
+                screenHeight={displayHeight}
+                screenText={
+                  app?.context ??
+                  'Simulated iPhone home screen with the time and weather widget, app grid, and dock.'
+                }
+              />
             </View>
           </View>
         </View>
         <Text style={[styles.footerHint, { color: theme.textSecondary }]}>
-          Open an app, drag Cue to either edge, then tap the orb.
+          Open an app, drag the Utipal edge pill, then choose a tool.
         </Text>
       </SafeAreaView>
     </View>
@@ -606,6 +402,7 @@ const styles = StyleSheet.create({
   },
   phoneBezel: {
     flex: 1,
+    position: 'relative',
     borderRadius: 40,
     borderCurve: 'continuous',
     padding: 1,
@@ -768,47 +565,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 3,
   },
-  bubbleLayer: { ...StyleSheet.absoluteFill, zIndex: 10 },
-  bubblePosition: { position: 'absolute', left: 0, top: 0 },
-  coPilotScrim: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: tokens.colors.effects.backdrop,
-    zIndex: 15,
-  },
-  coPilotPanel: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    bottom: 14,
-    maxHeight: '59%',
-    minHeight: 218,
-    zIndex: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 26,
-    borderCurve: 'continuous',
-    padding: 13,
-    gap: 10,
-  },
-  coPilotHeading: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  coPilotTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  coPilotTitle: { fontFamily: typography.bodyBold, fontSize: 13 },
-  coPilotSubtitle: { fontFamily: typography.body, fontSize: 9, lineHeight: 14 },
-  toolChips: { gap: 7, paddingVertical: 2 },
-  toolChip: {
-    minHeight: 35,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: tokens.radius.pill,
-  },
-  toolEmoji: { fontSize: 13 },
-  toolChipLabel: { fontFamily: typography.bodyMedium, fontSize: 9 },
-  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  errorText: { fontFamily: typography.body, fontSize: 10, lineHeight: 15 },
-  responseScroll: { flex: 1 },
-  coPilotHint: { fontFamily: typography.body, fontSize: 10, lineHeight: 15, paddingVertical: 4 },
   footerHint: {
     minHeight: 33,
     textAlign: 'center',

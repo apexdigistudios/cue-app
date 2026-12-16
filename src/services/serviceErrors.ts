@@ -25,7 +25,7 @@ export function getCueErrorMessage(error: unknown) {
       error.code === 'configuration_missing' ||
       error.code === 'provider_not_configured'
     ) {
-      return 'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Cue.';
+      return 'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Utipal.';
     }
     if (error.code === 'rate_limited') return error.message;
     return error.message;

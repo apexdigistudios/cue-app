@@ -39,7 +39,7 @@ export default function RootLayout() {
   if (fontError || splashError) {
     return (
       <View style={styles.errorScreen}>
-        <Text style={styles.errorTitle}>Cue could not finish loading.</Text>
+        <Text style={styles.errorTitle}>Utipal could not finish loading.</Text>
         <Text style={styles.errorCopy}>{fontError?.message ?? splashError}</Text>
       </View>
     );
@@ -123,7 +123,7 @@ function PushRegistrationBridge() {
       void registerDeviceForPushNotifications().catch((error: unknown) => {
         if (active) {
           registeredUserId = null;
-          console.error('Could not register Cue push notifications.', error);
+          console.error('Could not register Utipal push notifications.', error);
         }
       });
     };
@@ -132,7 +132,7 @@ function PushRegistrationBridge() {
     void getAuthSession()
       .then(handleSession)
       .catch((error: unknown) => {
-        if (active) console.error('Could not check the Cue push notification session.', error);
+        if (active) console.error('Could not check the Utipal push notification session.', error);
       });
 
     return () => {

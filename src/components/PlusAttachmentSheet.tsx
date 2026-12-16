@@ -76,7 +76,7 @@ const actions: {
 const mediaTiles = [
   { label: 'Camera', emoji: '📷', kind: 'camera' },
   { label: 'Photos', emoji: '🖼️', kind: 'gallery' },
-  { label: 'Cue View', emoji: '📱', kind: 'capture' },
+  { label: 'Utipal View', emoji: '📱', kind: 'capture' },
   { label: 'Recent', emoji: '🕘', kind: 'gallery' },
 ] as const;
 
@@ -96,7 +96,7 @@ export function PlusAttachmentSheet({
 
   const handleAsset = (asset: ImagePicker.ImagePickerAsset, tileIndex: number) => {
     if (!asset.base64) {
-      setError('Cue could not read this image. Try choosing it again.');
+      setError('Utipal could not read this image. Try choosing it again.');
       return;
     }
     setSelectedTile(tileIndex);
@@ -134,7 +134,7 @@ export function PlusAttachmentSheet({
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          setError('Allow camera access in Settings to take a photo for Cue.');
+          setError('Allow camera access in Settings to take a photo for Utipal.');
           return;
         }
       }
@@ -162,7 +162,7 @@ export function PlusAttachmentSheet({
         result: 'data-uri',
       });
       if (!uri.startsWith('data:image/')) {
-        throw new Error('Cue could not capture this app view.');
+        throw new Error('Utipal could not capture this app view.');
       }
       setSelectedTile(tileIndex);
       onClose();
@@ -176,7 +176,7 @@ export function PlusAttachmentSheet({
       setError(
         cause instanceof Error
           ? `${cause.message} Choose a screenshot or image from Photos instead.`
-          : 'Cue could not capture this app view. Choose an image from Photos instead.',
+          : 'Utipal could not capture this app view. Choose an image from Photos instead.',
       );
     }
   };
@@ -224,7 +224,7 @@ export function PlusAttachmentSheet({
             ]}>
           <View style={[styles.grabber, { backgroundColor: theme.textSecondary }]} />
           <View style={styles.header}>
-            <Text style={[styles.heading, { color: theme.textPrimary }]}>Cue</Text>
+            <Text style={[styles.heading, { color: theme.textPrimary }]}>Utipal</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => void chooseFromLibrary(1)}
@@ -249,7 +249,7 @@ export function PlusAttachmentSheet({
                       tile.kind === 'camera'
                         ? 'Take a photo'
                         : tile.kind === 'capture'
-                          ? 'Capture Cue app view'
+                          ? 'Capture Utipal app view'
                           : `Choose from ${tile.label}`
                     }
                     onPress={() => {

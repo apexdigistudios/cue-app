@@ -1,6 +1,6 @@
-# Cue Design System
+# Utipal Design System
 
-This file is the source of truth for Cue's visual language. Before changing UI, use
+This file is the source of truth for Utipal's visual language. Before changing UI, use
 the tokens in `src/theme/tokens.ts` and keep platform behavior consistent across
 Expo Web, iOS, and Android.
 
@@ -23,9 +23,9 @@ The appearance preference may be Dark, Light, or System. System follows the
 device appearance; the in-app appearance control toggles directly between Dark
 and Light for quick previewing.
 
-## Cue AI accents
+## Utipal AI accents
 
-These are reserved for Cue's AI presence and active AI states; do not use them
+These are reserved for Utipal's AI presence and active AI states; do not use them
 for generic navigation, decoration, or inactive controls.
 
 | Token | Value |
@@ -52,7 +52,7 @@ for generic navigation, decoration, or inactive controls.
 
 ## Component rules
 
-- Cue Orb is a pure 3D frosted-glass sapphire sphere with a full 360-degree
+- Utipal Orb is a pure 3D frosted-glass sapphire sphere with a full 360-degree
   horizontal spin and blink loop. It has no outer rings or halos.
 - Keep the app mobile-first: full-bleed on phones and centered at `maxWidth: 430`
   on wider web viewports. No horizontal overflow or clipped content.

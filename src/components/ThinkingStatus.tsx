@@ -46,7 +46,7 @@ export function ThinkingStatus() {
       style={styles.row}
       accessibilityLiveRegion="polite">
       <View pointerEvents="none" style={styles.orb}>
-        <CueOrb mood="thinking" size={27} accessibilityLabel="Cue is thinking" />
+        <CueOrb mood="thinking" size={27} accessibilityLabel="Utipal is thinking" />
       </View>
       <Animated.Text style={[styles.label, { color: theme.accentPrimary }, pulseStyle]}>
         {phase}

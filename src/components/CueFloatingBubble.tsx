@@ -196,7 +196,7 @@ export function CueFloatingBubble({
   const submitPrompt = async (value = prompt.trim()) => {
     if (loading) return;
     if (!value) {
-      setNotice('Add a question and Cue will be ready to help.');
+      setNotice('Add a question and Utipal will be ready to help.');
       return;
     }
     setNotice('');
@@ -205,7 +205,7 @@ export function CueFloatingBubble({
     try {
       const result = await sendCueRequest({ mode: 'assistant', userPrompt: value });
       if (result.response.mode !== 'assistant') {
-        throw new Error('Cue returned an unexpected response type.');
+        throw new Error('Utipal returned an unexpected response type.');
       }
       setAnswer(result.response.answer);
       setPrompt(value);
@@ -248,7 +248,7 @@ export function CueFloatingBubble({
                     mood="curious"
                     size={42}
                     onPress={togglePanel}
-                    accessibilityLabel="Collapse the Cue assistant"
+                    accessibilityLabel="Collapse the Utipal assistant"
                   />
                   <View>
                     <Text style={[styles.panelEyebrow, { color: theme.accentPrimary }]}>
@@ -262,7 +262,7 @@ export function CueFloatingBubble({
               </GestureDetector>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close Cue assistant"
+                accessibilityLabel="Close Utipal assistant"
                 onPress={togglePanel}
                 style={[styles.closeButton, { backgroundColor: theme.background }]}>
                 <Text style={[styles.closeGlyph, { color: theme.textSecondary }]}>×</Text>
@@ -284,7 +284,7 @@ export function CueFloatingBubble({
                 { backgroundColor: theme.background },
               ]}>
               <TextInput
-                accessibilityLabel="Ask Cue anything"
+                accessibilityLabel="Ask Utipal anything"
                 value={prompt}
                 onChangeText={(value) => {
                   setPrompt(value);
@@ -328,7 +328,7 @@ export function CueFloatingBubble({
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Copy Cue answer"
+                  accessibilityLabel="Copy Utipal answer"
                   onPress={() => {
                       void Clipboard.setStringAsync(answer).then((copied) => {
                         if (copied) {
@@ -372,7 +372,7 @@ export function CueFloatingBubble({
                 mood="fadedEdge"
                 size={ORB_SIZE}
                 onPress={togglePanel}
-                accessibilityLabel="Wake Cue assistant"
+                accessibilityLabel="Wake Utipal assistant"
               />
             </View>
           </GestureDetector>

@@ -37,7 +37,7 @@ export function CueOrb({
   onPress,
   interactive = true,
   opacity = 1,
-  accessibilityLabel = 'Cue, your AI assistant',
+  accessibilityLabel = 'Utipal, your AI assistant',
 }: CueOrbProps) {
   const { theme } = useCueTheme();
   const breathe = useSharedValue(1);

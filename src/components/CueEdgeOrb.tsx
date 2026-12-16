@@ -124,7 +124,7 @@ export function CueEdgeOrb({
             size={SIZE}
             opacity={awake ? 1 : 0.38}
             onPress={onPress}
-            accessibilityLabel={awake ? 'Cue assistant is awake' : 'Wake Cue from the screen edge'}
+            accessibilityLabel={awake ? 'Utipal assistant is awake' : 'Wake Utipal from the screen edge'}
           />
         </Animated.View>
       </GestureDetector>

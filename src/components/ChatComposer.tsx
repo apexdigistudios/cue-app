@@ -145,8 +145,8 @@ export function ChatComposer({
         ) : null}
         <View style={styles.inputRow}>
           <TextInput
-            accessibilityLabel="Ask Cue anything"
-            placeholder="Ask Cue anything..."
+            accessibilityLabel="Ask Utipal anything"
+            placeholder="Ask Utipal anything..."
             placeholderTextColor={theme.textPlaceholder}
             value={value}
             multiline
@@ -176,7 +176,7 @@ export function ChatComposer({
             ]}
           />
           <SpringButton
-            accessibilityLabel="Open Cue tools"
+            accessibilityLabel="Open Utipal tools"
             disabled={loading}
             onPress={() => setToolsVisible((visible) => !visible)}
             style={styles.libraryButton}>
@@ -187,7 +187,7 @@ export function ChatComposer({
             entering={FadeIn.duration(150)}
             exiting={FadeOut.duration(110)}>
             <SpringButton
-              accessibilityLabel={hasDraft ? 'Send message to Cue' : 'Voice input'}
+              accessibilityLabel={hasDraft ? 'Send message to Utipal' : 'Voice input'}
               disabled={hasDraft && loading}
               onPress={hasDraft ? onSubmit : onPressVoice}
               style={[

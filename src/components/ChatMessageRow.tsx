@@ -59,7 +59,7 @@ export function ChatMessageRow({ message, onCopy }: ChatMessageRowProps) {
       entering={FadeInUp.springify().damping(20).stiffness(260)}
       style={styles.assistantRow}>
       <View pointerEvents="none" style={styles.orb}>
-        <CueOrb mood="idle" size={27} accessibilityLabel="Cue" />
+        <CueOrb mood="idle" size={27} accessibilityLabel="Utipal" />
       </View>
       <View style={styles.assistantContent}>
         {message.thinkingDurationSeconds !== undefined ? (
@@ -75,7 +75,7 @@ export function ChatMessageRow({ message, onCopy }: ChatMessageRowProps) {
         {onCopy ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Copy Cue response"
+            accessibilityLabel="Copy Utipal response"
             onPress={() => onCopy(message.content)}
             style={styles.copyButton}>
             <Ionicons name="copy-outline" size={14} color={theme.textSecondary} />

@@ -19,7 +19,7 @@ export default function AppTabs() {
       <TabList asChild>
         <CustomTabList>
           <TabTrigger name="home" href="/" asChild>
-            <TabButton>Cue</TabButton>
+            <TabButton>Utipal</TabButton>
           </TabTrigger>
           <TabTrigger name="settings" href="/explore" asChild>
             <TabButton>Settings</TabButton>

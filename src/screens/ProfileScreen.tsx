@@ -141,12 +141,12 @@ export default function ProfileScreen() {
             </View>
             <View style={styles.accountCopy}>
               <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>
-                {session ? session.user.email ?? 'Guest account' : 'Your Cue account'}
+                {session ? session.user.email ?? 'Guest account' : 'Your Utipal account'}
               </Text>
               <Text style={[styles.cardDescription, { color: theme.textSecondary }]}>
                 {session
                   ? 'Your assistant history is linked to this account.'
-                  : 'Sign in to sync your Cue conversations across devices.'}
+                  : 'Sign in to sync your Utipal conversations across devices.'}
               </Text>
             </View>
           </View>

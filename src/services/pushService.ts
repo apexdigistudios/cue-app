@@ -36,7 +36,7 @@ export async function registerDeviceForPushNotifications(): Promise<PushRegistra
   const Notifications = await import('expo-notifications');
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('cue-updates', {
-      name: 'Cue updates',
+      name: 'Utipal updates',
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }

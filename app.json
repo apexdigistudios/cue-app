@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "cue-app",
-    "slug": "cue-app",
+    "name": "Utipal",
+    "slug": "utipal",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -41,8 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Cue to access photos you choose to analyze.",
-          "cameraPermission": "Allow Cue to take a photo for screen Q&A.",
+          "photosPermission": "Allow Utipal to access photos you choose to analyze.",
+          "cameraPermission": "Allow Utipal to take a photo for screen Q&A.",
           "microphonePermission": false
         }
       ]

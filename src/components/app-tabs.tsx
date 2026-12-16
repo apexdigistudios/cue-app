@@ -11,7 +11,7 @@ export default function AppTabs() {
       indicatorColor={theme.surfaceElevated}
       labelStyle={{ selected: { color: theme.textPrimary } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Cue</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Utipal</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           src={require('@/assets/images/tabIcons/home.png')}
           renderingMode="template"

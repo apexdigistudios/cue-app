@@ -78,7 +78,7 @@ function responseText(response: CueResponse) {
       .join('\n')}`;
   }
   if (response.mode === 'chat_rizz') {
-    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Cue’s tip:** ${response.tip}`;
+    return `${response.replies.map((reply, index) => `${index + 1}. ${reply}`).join('\n')}\n\n**Utipal’s tip:** ${response.tip}`;
   }
   return response.answer;
 }
@@ -179,7 +179,7 @@ export default function HomeScreen() {
     const image = override?.image ?? selectedImage;
     if (loading || capturing) return;
     if (!userPrompt && !image) {
-      setNotice('Add a question and choose a Cue tool to get started.');
+      setNotice('Add a question and choose a Utipal tool to get started.');
       return;
     }
     const submittedPrompt =
@@ -234,7 +234,7 @@ export default function HomeScreen() {
       try {
         await saveLocalCueConversation({
           id: nextConversationId,
-          title: userPrompt.slice(0, 100) || 'Cue conversation',
+          title: userPrompt.slice(0, 100) || 'Utipal conversation',
           mode: requestMode,
           updatedAt: assistantMessage.createdAt.toISOString(),
           messages: completedMessages.map((message): StoredChatMessage => ({
@@ -252,7 +252,7 @@ export default function HomeScreen() {
           })),
         });
       } catch (error: unknown) {
-        setNotice(`Cue replied, but could not save this chat on the device: ${getCueErrorMessage(error)}`);
+        setNotice(`Utipal replied, but could not save this chat on the device: ${getCueErrorMessage(error)}`);
       }
     } catch (error: unknown) {
       if (requestSequence.current === requestId) setNotice(getCueErrorMessage(error));
@@ -279,7 +279,7 @@ export default function HomeScreen() {
         height: Math.max(1, Math.round(width * 1.8)),
       };
     } catch {
-      setNotice('Cue could not capture this app screen. Choose a screenshot or image instead.');
+      setNotice('Utipal could not capture this app screen. Choose a screenshot or image instead.');
       const pickerResult = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         base64: true,
@@ -306,7 +306,7 @@ export default function HomeScreen() {
     if (loading || captureInProgress.current) return;
     const tool = cueTools.find((item) => item.id === toolId);
     if (!tool) {
-      setNotice('Cue could not open that tool.');
+      setNotice('Utipal could not open that tool.');
       return;
     }
     const captureRequestId = ++requestSequence.current;
@@ -315,7 +315,7 @@ export default function HomeScreen() {
     setNotice(
       selectedImage
         ? `${tool.emoji} Using the image you attached for ${tool.title}…`
-        : `${tool.emoji} Capturing the visible Cue screen for ${tool.title}…`,
+        : `${tool.emoji} Capturing the visible Utipal screen for ${tool.title}…`,
     );
     setActiveMode(
       tool.mode === 'chat_rizz' || tool.mode === 'screen_qa' || tool.mode === 'summarize'
@@ -327,7 +327,7 @@ export default function HomeScreen() {
       const image = selectedImage ?? await captureVisibleScreen();
       if (requestSequence.current !== captureRequestId) return;
       setSelectedImage(image);
-      setNotice(`${tool.emoji} Snapshot added to chat. Cue is running ${tool.title}…`);
+      setNotice(`${tool.emoji} Snapshot added to chat. Utipal is running ${tool.title}…`);
       captureInProgress.current = false;
       setCapturing(false);
       const taskPrompt = prompt.trim()
@@ -372,7 +372,7 @@ export default function HomeScreen() {
     try {
       const copied = await Clipboard.setStringAsync(answer);
       if (!copied) throw new Error('Clipboard access is unavailable.');
-      setNotice('Copied Cue’s answer.');
+      setNotice('Copied Utipal’s answer.');
     } catch (error: unknown) {
       setNotice(getCueErrorMessage(error));
     }
@@ -412,7 +412,7 @@ export default function HomeScreen() {
         <View style={styles.topBar}>
           <PressableCard
             accessibilityRole="button"
-            accessibilityLabel="Open Cue navigation"
+            accessibilityLabel="Open Utipal navigation"
             onPress={() => setDrawerVisible(true)}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
             <View style={styles.topIconInner}>
@@ -430,7 +430,7 @@ export default function HomeScreen() {
           </PressableCard>
           <PressableCard
             accessibilityRole="button"
-            accessibilityLabel="Explore Cue features"
+            accessibilityLabel="Explore Utipal features"
             onPress={() => router.push('/explore')}
             style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
             <View style={styles.topIconInner}>
@@ -463,7 +463,7 @@ export default function HomeScreen() {
                   <CueOrb
                     mood="idle"
                     size={isCompact ? 88 : 94}
-                    accessibilityLabel="Cue, your all-in-one AI assistant"
+                    accessibilityLabel="Utipal, your all-in-one AI assistant"
                   />
                 </View>
                 <View style={styles.greeting}>
@@ -472,7 +472,7 @@ export default function HomeScreen() {
                       styles.headline,
                       { color: theme.textPrimary, fontSize: isCompact ? 30 : 34 },
                     ]}>
-                    Hi! I&apos;m <Text style={{ color: theme.accentPrimary }}>Cue</Text>
+                    Hi! I&apos;m <Text style={{ color: theme.accentPrimary }}>Utipal</Text>
                   </Text>
                   <View style={[styles.headlineAccent, { backgroundColor: theme.accentPrimary }]} />
                 </View>

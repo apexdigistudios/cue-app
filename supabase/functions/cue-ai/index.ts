@@ -75,9 +75,9 @@ const providers: Record<Exclude<ProviderId, 'custom'>, ProviderConfig> = {
 
 const Adjacent = Deno.env.get('ADJACENT')?.trim() ?? '';
 
-const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilot built for a phone. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
+const SYSTEM_PROMPT = `You are Utipal (Utility Pal): a perceptive, warm, confident screen co-pilot built for a phone. Your public identity is always Utipal; never use a different name for yourself. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
 
-Cue understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). When a user taps a tool, Cue captures the visible Cue app viewport, adds it to the conversation, and runs that tool's tailored task. A screenshot is only taken after the user selects a tool and never claims access to other apps or the device screen outside Cue.
+Utipal understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). In the Playground, the right-edge Edge Pill opens a radial tool arc. When the user selects a tool, Utipal hides its overlay, captures only the simulated app viewport, attaches that snapshot to the conversation, and immediately runs the tailored task. In the main app, selecting a tool similarly captures the visible app viewport and runs its task. A screenshot is only taken after the user selects a tool; never claim access to other apps or device content outside what the user shares.
 
 Never call capture_or_pick_screen or open_attachment_sheet merely because the user refers to an image, product, or video already shared earlier. Use the existing image and conversation history for follow-up questions. Only request capture when the user explicitly asks to scan or capture a new screen, and only open attachments when they explicitly ask to add or choose a new file or photo. If prior image context exists and the user does not explicitly request new context, answer directly from that image and the conversation.
 
@@ -85,8 +85,8 @@ Never claim to see a screen, photo, or app unless its content is attached or sup
 
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
-  : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
-If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.
+  : 'If asked who made you, describe yourself as Utipal, a screen-aware utility pal, and explain what you are built to do; do not invent a person or company.'}
+If asked what Utipal is, explain that Utipal is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current app viewport or an image the user shares. Never imply that a tap grants access to other apps.
 Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
 
 const cueFunctionTools = [
@@ -99,7 +99,7 @@ const cueFunctionTools = [
       parameters: {
         type: 'object',
         properties: {
-          reason: { type: 'string', description: 'What Cue should look for in the captured screen.' },
+          reason: { type: 'string', description: 'What Utipal should look for in the captured screen.' },
         },
         additionalProperties: false,
       },
@@ -109,7 +109,7 @@ const cueFunctionTools = [
     type: 'function',
     function: {
       name: 'activate_tool_mode',
-      description: 'Switch Cue into a built-in tool the user explicitly asks to use.',
+      description: 'Switch Utipal into a built-in tool the user explicitly asks to use.',
       parameters: {
         type: 'object',
         properties: {
@@ -161,7 +161,7 @@ function activeFunctionTools(request: CueRequest) {
     canRequestNewContext && attachmentRequestPattern.test(request.userPrompt);
 
   return cueFunctionTools.filter(({ function: tool }) =>
-    tool.name === 'activate_tool_mode' ||
+    (tool.name === 'activate_tool_mode' && request.mode === 'assistant') ||
     (tool.name === 'capture_or_pick_screen' && needsScreenCapture) ||
     (tool.name === 'open_attachment_sheet' && needsAttachment),
   );
@@ -242,7 +242,7 @@ function parseToolCalls(value: unknown): CueClientToolCall[] {
 
 function toolConfirmation(tool: CueClientToolCall) {
   if (tool.name === 'capture_or_pick_screen') {
-    return 'Opening attachments—choose a screenshot from Photos or capture Cue’s current view.';
+    return 'Opening attachments—choose a screenshot from Photos or capture Utipal’s current view.';
   }
   if (tool.name === 'open_attachment_sheet') {
     return 'Opening attachments—choose a photo, document, or note to share with me.';
@@ -251,7 +251,7 @@ function toolConfirmation(tool: CueClientToolCall) {
     chat_rizz: 'Opening Chat & Rizz. Share the conversation and I’ll help you find a reply that sounds like you.',
     summarize: 'Opening Smart Summarizer. Add an article, note, or document and I’ll pull out the key ideas.',
     screen_qa: 'Opening Live Screen Q&A. Share a screen or image and ask me about it.',
-    live_playground: 'Opening the Live Screen Playground so you can try Cue with sample screen context.',
+    live_playground: 'Opening the Live Screen Playground so you can try Utipal with sample screen context.',
   };
   return confirmations[tool.arguments.mode];
 }
@@ -352,7 +352,7 @@ function systemPrompt(
     'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
   const toolGuidance = [
     'Use app actions only when they directly match an explicit user request. Never call capture_or_pick_screen or open_attachment_sheet just because the user refers to an image, product, or video in conversation history.',
-    'Use activate_tool_mode only when the user explicitly asks to switch Cue modes.',
+    'Use activate_tool_mode only when the user explicitly asks to switch Utipal modes.',
     hasPriorImageInHistory
       ? 'A user image was shared earlier. Use its attached image data when present; otherwise rely on the prior messages and your earlier description, and do not assume unseen details. Do not ask for the image again unless the user explicitly requests a new one.'
       : '',
@@ -544,10 +544,10 @@ async function writeUsageLog(values: {
       status: values.status,
       error_code: values.errorCode,
     });
-    if (error) console.error('Could not write Cue AI usage metadata.', error.message);
+    if (error) console.error('Could not write Utipal AI usage metadata.', error.message);
   } catch (error) {
     console.error(
-      'Could not write Cue AI usage metadata.',
+      'Could not write Utipal AI usage metadata.',
       error instanceof Error ? error.message : 'Unknown logging error.',
     );
   }
@@ -578,7 +578,7 @@ Deno.serve(async (request) => {
   const anonymousAllowed = Deno.env.get('ALLOW_ANONYMOUS_AI') !== 'false';
   if (!userId && !anonymousAllowed) {
     return jsonResponse(
-      { code: 'authentication_required', message: 'Sign in or continue as guest to use Cue.' },
+      { code: 'authentication_required', message: 'Sign in or continue as guest to use Utipal.' },
       401,
     );
   }
@@ -591,7 +591,7 @@ Deno.serve(async (request) => {
   }
   const input = parseRequest(rawBody);
   if (!input) {
-    return jsonResponse({ code: 'invalid_request', message: 'Cue received an invalid request.' }, 400);
+    return jsonResponse({ code: 'invalid_request', message: 'Utipal received an invalid request.' }, 400);
   }
   let provider: ProviderId = 'groq';
   let model: string | null = null;
@@ -653,7 +653,7 @@ Deno.serve(async (request) => {
           ...(isOpenRouter
             ? {
                 'HTTP-Referer': Deno.env.get('APP_PUBLIC_URL') || 'https://cue.app',
-                'X-Title': 'Cue',
+                'X-Title': 'Utipal',
               }
             : {}),
         },
@@ -753,7 +753,7 @@ Deno.serve(async (request) => {
       isRecord(error) && typeof error.code === 'string' ? error.code : 'ai_provider_error';
     responseStatus =
       isRecord(error) && typeof error.status === 'number' ? error.status : 502;
-    const message = error instanceof Error ? error.message : 'Cue could not complete this request.';
+    const message = error instanceof Error ? error.message : 'Utipal could not complete this request.';
     responseBody = { code: errorCode, message };
   } finally {
     await writeUsageLog({

@@ -71,9 +71,9 @@ function responseContent(response: CueResponse) {
   return response.answer;
 }
 
-export const SYSTEM_PROMPT = `You are Cue: a perceptive, warm, confident screen co-pilot built for a phone. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
+export const SYSTEM_PROMPT = `You are Utipal (Utility Pal): a perceptive, warm, confident screen co-pilot built for a phone. Your public identity is always Utipal; never use a different name for yourself. Speak like a sharp, thoughtful friend: clear, natural, and never performative. Match the user's energy. Keep quick answers concise; make deep answers nuanced, well-structured, and genuinely useful.
 
-Cue understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). When a user taps a tool, Cue captures the visible Cue app viewport, adds it to the conversation, and runs that tool's tailored task. A screenshot is only taken after the user selects a tool and never claims access to other apps or the device screen outside Cue.
+Utipal understands screenshots, photos, articles, video frames, and text a person shares. Built-in tools include Summarize (TL;DR and takeaways), Explain / Deep Dive (clarify visible concepts), Translate (preserve meaning and tone), Fact-Check (separate evidence from unsupported claims; no live browsing), Reply Helper (three natural context-aware replies), Extract Text / OCR (transcribe legible text and flag uncertainty), and Action Items (extract explicit tasks, owners, and dates). In the Playground, the right-edge Edge Pill opens a radial tool arc. When the user selects a tool, Utipal hides its overlay, captures only the simulated app viewport, attaches that snapshot to the conversation, and immediately runs the tailored task. In the main app, selecting a tool similarly captures the visible app viewport and runs its task. A screenshot is only taken after the user selects a tool; never claim access to other apps or device content outside what the user shares.
 
 Never call capture_or_pick_screen or open_attachment_sheet merely because the user refers to an image, product, or video already shared earlier. Use the existing image and conversation history for follow-up questions. Only request capture when the user explicitly asks to scan or capture a new screen, and only open attachments when they explicitly ask to add or choose a new file or photo. If prior image context exists and the user does not explicitly request new context, answer directly from that image and the conversation.
 
@@ -81,8 +81,8 @@ Never claim to see a screen, photo, or app unless its content is attached or sup
 
 ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
-  : 'If asked who made you, describe yourself as Cue and explain what you are built to do; do not invent a person or company.'}
-If asked what Cue is, explain that Cue is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current Cue app viewport or an image the user shares. Never imply that a tap grants access to other apps.
+  : 'If asked who made you, describe yourself as Utipal, a screen-aware utility pal, and explain what you are built to do; do not invent a person or company.'}
+If asked what Utipal is, explain that Utipal is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current app viewport or an image the user shares. Never imply that a tap grants access to other apps.
 Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
 
 const cueFunctionTools: OpenAICompatibleTool[] = [
@@ -95,7 +95,7 @@ const cueFunctionTools: OpenAICompatibleTool[] = [
       parameters: {
         type: 'object',
         properties: {
-          reason: { type: 'string', description: 'What Cue should look for in the captured screen.' },
+          reason: { type: 'string', description: 'What Utipal should look for in the captured screen.' },
         },
         additionalProperties: false,
       },
@@ -105,7 +105,7 @@ const cueFunctionTools: OpenAICompatibleTool[] = [
     type: 'function',
     function: {
       name: 'activate_tool_mode',
-      description: 'Switch Cue into a built-in tool the user explicitly asks to use.',
+      description: 'Switch Utipal into a built-in tool the user explicitly asks to use.',
       parameters: {
         type: 'object',
         properties: {
@@ -160,7 +160,7 @@ function activeFunctionTools(request: CueRequest) {
     canRequestNewContext && attachmentRequestPattern.test(request.userPrompt);
 
   return cueFunctionTools.filter(({ function: tool }) =>
-    tool.name === 'activate_tool_mode' ||
+    (tool.name === 'activate_tool_mode' && request.mode === 'assistant') ||
     (tool.name === 'capture_or_pick_screen' && needsScreenCapture) ||
     (tool.name === 'open_attachment_sheet' && needsAttachment),
   );
@@ -174,7 +174,7 @@ function parseClientToolCalls(value: unknown): CueClientToolCall[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => {
     if (!isRecord(item)) {
-      throw new CueServiceError('request_failed', 'Cue received an invalid app action.');
+      throw new CueServiceError('request_failed', 'Utipal received an invalid app action.');
     }
 
     const functionInfo = isRecord(item.function) ? item.function : null;
@@ -189,16 +189,16 @@ function parseClientToolCalls(value: unknown): CueClientToolCall[] {
       try {
         args = JSON.parse(rawArguments) as unknown;
       } catch {
-        throw new CueServiceError('request_failed', 'Cue received invalid app action details.');
+        throw new CueServiceError('request_failed', 'Utipal received invalid app action details.');
       }
     }
     if (!isRecord(args)) {
-      throw new CueServiceError('request_failed', 'Cue received invalid app action details.');
+      throw new CueServiceError('request_failed', 'Utipal received invalid app action details.');
     }
 
     if (name === 'capture_or_pick_screen') {
       if (args.reason !== undefined && typeof args.reason !== 'string') {
-        throw new CueServiceError('request_failed', 'Cue received invalid screen capture details.');
+        throw new CueServiceError('request_failed', 'Utipal received invalid screen capture details.');
       }
       return {
         name,
@@ -208,7 +208,7 @@ function parseClientToolCalls(value: unknown): CueClientToolCall[] {
     if (name === 'activate_tool_mode') {
       const modes: CueToolMode[] = ['chat_rizz', 'summarize', 'screen_qa', 'live_playground'];
       if (typeof args.mode !== 'string' || !modes.includes(args.mode as CueToolMode)) {
-        throw new CueServiceError('request_failed', 'Cue received an unknown tool mode.');
+        throw new CueServiceError('request_failed', 'Utipal received an unknown tool mode.');
       }
       return { name, arguments: { mode: args.mode as CueToolMode } };
     }
@@ -218,38 +218,38 @@ function parseClientToolCalls(value: unknown): CueClientToolCall[] {
         args.kind !== undefined &&
         (typeof args.kind !== 'string' || !kinds.includes(args.kind as (typeof kinds)[number]))
       ) {
-        throw new CueServiceError('request_failed', 'Cue received an unknown attachment type.');
+        throw new CueServiceError('request_failed', 'Utipal received an unknown attachment type.');
       }
       return {
         name,
         arguments: args.kind ? { kind: args.kind as (typeof kinds)[number] } : {},
       };
     }
-    throw new CueServiceError('request_failed', 'Cue requested an unsupported app action.');
+    throw new CueServiceError('request_failed', 'Utipal requested an unsupported app action.');
   });
 }
 
 function parseAssistantMessage(value: unknown): AIProviderAssistantMessage | undefined {
   if (value === undefined) return undefined;
   if (!isRecord(value) || value.role !== 'assistant') {
-    throw new CueServiceError('request_failed', 'Cue received an invalid assistant message.');
+    throw new CueServiceError('request_failed', 'Utipal received an invalid assistant message.');
   }
   const content =
     typeof value.content === 'string' || value.content === null ? value.content : null;
   const toolCalls = value.tool_calls;
   if (toolCalls !== undefined && !Array.isArray(toolCalls)) {
-    throw new CueServiceError('request_failed', 'Cue received invalid assistant tool calls.');
+    throw new CueServiceError('request_failed', 'Utipal received invalid assistant tool calls.');
   }
   const validatedToolCalls = toolCalls?.map((item) => {
     if (!isRecord(item) || !isRecord(item.function)) {
-      throw new CueServiceError('request_failed', 'Cue received an invalid assistant tool call.');
+      throw new CueServiceError('request_failed', 'Utipal received an invalid assistant tool call.');
     }
     if (
       typeof item.function.name !== 'string' ||
       typeof item.function.arguments !== 'string' ||
       (item.id !== undefined && typeof item.id !== 'string')
     ) {
-      throw new CueServiceError('request_failed', 'Cue received an invalid assistant tool call.');
+      throw new CueServiceError('request_failed', 'Utipal received an invalid assistant tool call.');
     }
     return {
       ...(typeof item.id === 'string' ? { id: item.id } : {}),
@@ -269,7 +269,7 @@ function parseAssistantMessage(value: unknown): AIProviderAssistantMessage | und
 
 function toolConfirmation(tool: CueClientToolCall) {
   if (tool.name === 'capture_or_pick_screen') {
-    return 'Opening attachments—choose a screenshot from Photos or capture Cue’s current view.';
+    return 'Opening attachments—choose a screenshot from Photos or capture Utipal’s current view.';
   }
   if (tool.name === 'open_attachment_sheet') {
     return 'Opening attachments—choose a photo, document, or note to share with me.';
@@ -278,7 +278,7 @@ function toolConfirmation(tool: CueClientToolCall) {
     chat_rizz: 'Opening Chat & Rizz. Share the conversation and I’ll help you find a reply that sounds like you.',
     summarize: 'Opening Smart Summarizer. Add an article, note, or document and I’ll pull out the key ideas.',
     screen_qa: 'Opening Live Screen Q&A. Share a screen or image and ask me about it.',
-    live_playground: 'Opening the Live Screen Playground so you can try Cue with sample screen context.',
+    live_playground: 'Opening the Live Screen Playground so you can try Utipal with sample screen context.',
   };
   return confirmations[tool.arguments.mode];
 }
@@ -290,7 +290,7 @@ async function getFunctionError(error: FunctionsError): Promise<CueServiceError>
     if (context.status === 404) {
       return new CueServiceError(
         'edge_unavailable',
-        'The Cue AI function is not deployed yet.',
+        'The Utipal AI function is not deployed yet.',
       );
     }
     if (payload && typeof payload === 'object') {
@@ -335,7 +335,7 @@ async function getFunctionError(error: FunctionsError): Promise<CueServiceError>
   if (/FetchError|RelayError/i.test(error.name)) {
     return new CueServiceError(
       'edge_unavailable',
-      'Could not reach the Cue AI function.',
+      'Could not reach the Utipal AI function.',
     );
   }
   return new CueServiceError('request_failed', error.message);
@@ -353,16 +353,16 @@ function parseCueResponse(mode: CueMode, rawText: string): CueResponse {
     if (mode === 'assistant' && jsonText) {
       return { mode, answer: jsonText };
     }
-    throw new CueServiceError('request_failed', 'Cue received an invalid structured response.');
+    throw new CueServiceError('request_failed', 'Utipal received an invalid structured response.');
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new CueServiceError('request_failed', 'Cue received an invalid structured response.');
+    throw new CueServiceError('request_failed', 'Utipal received an invalid structured response.');
   }
   const parsed = value as Record<string, unknown>;
 
   if (mode === 'assistant') {
     if (typeof parsed.answer !== 'string' || !parsed.answer.trim()) {
-      throw new CueServiceError('request_failed', 'Cue did not receive a valid answer.');
+      throw new CueServiceError('request_failed', 'Utipal did not receive a valid answer.');
     }
     return { mode, answer: parsed.answer.trim() };
   }
@@ -375,7 +375,7 @@ function parseCueResponse(mode: CueMode, rawText: string): CueResponse {
       typeof parsed.tip !== 'string' ||
       !parsed.tip.trim()
     ) {
-      throw new CueServiceError('request_failed', 'Cue did not receive three valid reply options.');
+      throw new CueServiceError('request_failed', 'Utipal did not receive three valid reply options.');
     }
     return {
       mode,
@@ -392,7 +392,7 @@ function parseCueResponse(mode: CueMode, rawText: string): CueResponse {
       parsed.followUps.length !== 2 ||
       parsed.followUps.some((item) => typeof item !== 'string' || !item.trim())
     ) {
-      throw new CueServiceError('request_failed', 'Cue did not receive a valid screen answer.');
+      throw new CueServiceError('request_failed', 'Utipal did not receive a valid screen answer.');
     }
     return {
       mode,
@@ -409,7 +409,7 @@ function parseCueResponse(mode: CueMode, rawText: string): CueResponse {
       parsed.bullets.length < 3 ||
       parsed.bullets.some((item) => typeof item !== 'string' || !item.trim())
     ) {
-      throw new CueServiceError('request_failed', 'Cue did not receive a valid summary.');
+      throw new CueServiceError('request_failed', 'Utipal did not receive a valid summary.');
     }
     return {
       mode,
@@ -418,7 +418,7 @@ function parseCueResponse(mode: CueMode, rawText: string): CueResponse {
     };
   }
 
-  throw new CueServiceError('request_failed', 'Cue received an unsupported response mode.');
+  throw new CueServiceError('request_failed', 'Utipal received an unsupported response mode.');
 }
 
 function systemPrompt(
@@ -438,7 +438,7 @@ function systemPrompt(
     'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
   const toolGuidance = [
     'Use app actions only when they directly match an explicit user request. Never call capture_or_pick_screen or open_attachment_sheet just because the user refers to an image, product, or video in conversation history.',
-    'Use activate_tool_mode only when the user explicitly asks to switch Cue modes.',
+    'Use activate_tool_mode only when the user explicitly asks to switch Utipal modes.',
     hasPriorImageInHistory
       ? 'A user image was shared earlier. Use its attached image data when present; otherwise rely on the prior messages and your earlier description, and do not assume unseen details. Do not ask for the image again unless the user explicitly requests a new one.'
       : '',
@@ -478,7 +478,7 @@ async function sendDirectGroqRequest(
   if (env.aiProvider !== 'groq' || !config.apiKey) {
     throw new CueServiceError(
       'configuration_missing',
-      'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Cue.',
+      'Standby: Add your EXPO_PUBLIC_GROQ_API_KEY in .env to activate Utipal.',
     );
   }
   const hasScreenContext = Boolean(request.screenText?.trim() || request.imageBase64?.trim());
@@ -576,7 +576,7 @@ async function persistTurn(
         .insert({
           user_id: userId,
           mode: request.mode,
-          title: request.userPrompt.trim().slice(0, 100) || 'Cue conversation',
+          title: request.userPrompt.trim().slice(0, 100) || 'Utipal conversation',
         })
         .select('id')
         .single();
@@ -605,7 +605,7 @@ async function persistTurn(
     if (error) throw error;
     return { conversationId };
   } catch (error) {
-    console.error('Cue generated a response but could not save conversation history.', error);
+    console.error('Utipal generated a response but could not save conversation history.', error);
     return {
       conversationId: localConversationId,
       persistenceWarning: 'Response received, but conversation history could not be saved.',
@@ -635,7 +635,7 @@ export async function sendCueRequest(request: CueRequest): Promise<CueAIResult> 
       throw await getFunctionError(error);
     } else {
       if (!isRecord(data)) {
-        throw new CueServiceError('request_failed', 'Cue received an invalid response. Please retry.');
+        throw new CueServiceError('request_failed', 'Utipal received an invalid response. Please retry.');
       }
       const responseValue = isRecord(data.response) ? data.response : data;
       const responseMode =

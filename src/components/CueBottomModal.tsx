@@ -37,7 +37,7 @@ type CueBottomModalProps = {
 const copy: Record<CueContext, { title: string; subtitle: string; suggestion: string }> = {
   chat: {
     title: 'Find the right words.',
-    subtitle: 'Cue can help with the tone, timing, and what to say next.',
+    subtitle: 'Utipal can help with the tone, timing, and what to say next.',
     suggestion: 'Give me 3 reply options',
   },
   movie: {
@@ -57,7 +57,7 @@ const copy: Record<CueContext, { title: string; subtitle: string; suggestion: st
   },
   general: {
     title: 'What’s on your mind?',
-    subtitle: 'Ask Cue about what you’re reading, watching, or working on.',
+    subtitle: 'Ask Utipal about what you’re reading, watching, or working on.',
     suggestion: 'Help me figure this out',
   },
 };
@@ -175,7 +175,7 @@ export default function CueBottomModal({
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close Cue assistant"
+              accessibilityLabel="Close Utipal assistant"
               onPress={onClose}
               style={[styles.closeButton, { backgroundColor: theme.background }]}>
               <Text style={[styles.closeIcon, { color: theme.textSecondary }]}>×</Text>
@@ -188,13 +188,13 @@ export default function CueBottomModal({
             onPress={() => void send(content.suggestion)}
             style={[styles.suggestion, { backgroundColor: theme.background }]}>
             <Text style={[styles.suggestionText, { color: theme.textPrimary }]}>
-              {loading ? 'Cue is thinking…' : content.suggestion}
+              {loading ? 'Utipal is thinking…' : content.suggestion}
             </Text>
             <Text style={[styles.suggestionArrow, { color: theme.accentSecondary }]}>{'>'}</Text>
           </Pressable>
           <View style={[styles.composer, { backgroundColor: theme.background }]}>
             <TextInput
-              accessibilityLabel="Ask Cue about this screen"
+              accessibilityLabel="Ask Utipal about this screen"
               placeholder="Ask me anything..."
               placeholderTextColor={theme.textPlaceholder}
               value={prompt}
@@ -209,7 +209,7 @@ export default function CueBottomModal({
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Send question to Cue"
+              accessibilityLabel="Send question to Utipal"
               disabled={loading}
               onPress={() => void send()}
               style={styles.sendButton}>
@@ -253,7 +253,7 @@ export default function CueBottomModal({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Copy Cue answer"
+                accessibilityLabel="Copy Utipal answer"
                 onPress={() => void copyText(response.answer)}
                 style={styles.copyAnswer}>
                 <Text style={[styles.copyAnswerText, { color: theme.accentPrimary }]}>

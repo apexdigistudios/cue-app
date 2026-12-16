@@ -32,9 +32,9 @@ import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
 const slides = [
-  { eyebrow: 'MEET YOUR SCREEN SIDEKICK', title: 'Hi! I’m Cue.' },
-  { eyebrow: 'A LITTLE CONTEXT GOES A LONG WAY', title: 'Cue gets the moment.' },
-  { eyebrow: 'RIGHT THERE, OUT OF THE WAY', title: 'Keep Cue close.' },
+  { eyebrow: 'MEET YOUR SCREEN SIDEKICK', title: 'Hi! I’m Utipal.' },
+  { eyebrow: 'A LITTLE CONTEXT GOES A LONG WAY', title: 'Utipal gets the moment.' },
+  { eyebrow: 'RIGHT THERE, OUT OF THE WAY', title: 'Keep Utipal close.' },
 ];
 
 const examples: {
@@ -66,9 +66,9 @@ const examples: {
 const hookMoods: CueOrbMood[] = ['idle', 'curious', 'hype', 'rizz', 'thinking'];
 const hookCopy = [
   'Your screen-aware co-pilot, always ready when a thought needs a second brain.',
-  'A new message? Cue can help you find the words.',
-  'A story, a scene, a tricky detail? Cue can help make it click.',
-  'Tap the orb and watch Cue wake up.',
+  'A new message? Utipal can help you find the words.',
+  'A story, a scene, a tricky detail? Utipal can help make it click.',
+  'Tap the edge pill and watch Utipal wake up.',
   'Nothing happens until you choose to ask.',
 ];
 
@@ -230,9 +230,9 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.brandMark}>
-              <Text style={styles.brandLetter}>c</Text>
+              <Text style={styles.brandLetter}>u</Text>
             </LinearGradient>
-            <Text style={[styles.brandName, { color: theme.textPrimary }]}>cue</Text>
+            <Text style={[styles.brandName, { color: theme.textPrimary }]}>Utipal</Text>
           </View>
           <Text style={[styles.counter, { color: theme.textSecondary }]}>
             0{slide + 1} / 0{slides.length}
@@ -275,7 +275,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                     mood={hookMoods[hookMood]}
                     size={208}
                     onPress={() => setHookMood((value) => (value + 1) % hookMoods.length)}
-                    accessibilityLabel="Tap to see Cue react"
+                    accessibilityLabel="Tap to see Utipal react"
                   />
                 </Animated.View>
                 <Text style={[styles.hookHeadline, { color: theme.textPrimary }]}>
@@ -299,7 +299,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
             {slide === 1 && (
               <View style={styles.examples}>
                 <Text style={[styles.description, { color: theme.textSecondary }]}>
-                  Messages, movies, books, and news. Cue meets you where you are.
+                  Messages, movies, books, and news. Utipal meets you where you are.
                 </Text>
                 <View style={styles.themePickerSection}>
                   <Text style={[styles.themePickerTitle, { color: theme.textPrimary }]}>
@@ -335,7 +335,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                     { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
                   ]}>
                   <Text style={[styles.sampleKicker, { color: theme.accentPrimary }]}>
-                    A CUE FOR THIS MOMENT
+                    UTIPAL FOR THIS MOMENT
                   </Text>
                   <Text style={[styles.sampleText, { color: theme.textPrimary }]}>
                     {examples[activeExample].sample}
@@ -377,8 +377,8 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
             {slide === 2 && (
               <View style={styles.edgeSetup}>
                 <Text style={[styles.description, { color: theme.textSecondary }]}>
-                  A small glass orb can dock to the edge of your screen. Drag it to either side,
-                  then tap to open Cue—without covering what you’re reading.
+                  A small glass pill can dock to the edge of your screen. Drag it to a comfortable
+                  spot, then tap to open Utipal—without covering what you’re reading.
                 </Text>
                 <View
                   style={[
@@ -407,7 +407,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                   ]}>
                   <View style={styles.permissionCopy}>
                     <Text style={[styles.permissionTitle, { color: theme.textPrimary }]}>
-                      Enable Edge Orb
+                      Enable Edge Pill
                     </Text>
                     <Text style={[styles.permissionDescription, { color: theme.textSecondary }]}>
                       Preview preference only. Device permissions can be set up later.
@@ -418,7 +418,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                     onValueChange={toggleEdgeOrb}
                     trackColor={{ false: theme.borderSubtle, true: theme.textPrimary }}
                     thumbColor={theme.surfaceElevated}
-                    accessibilityLabel="Enable Edge Orb"
+                    accessibilityLabel="Enable Edge Pill"
                   />
                 </View>
                 <Text style={[styles.permissionNote, { color: theme.textSecondary }]}>
@@ -459,7 +459,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                   <ActivityIndicator color={theme.background} />
                 ) : (
                   <Text style={[styles.continueText, { color: theme.background }]}>
-                    {slide === slides.length - 1 ? 'Launch Cue' : 'Continue'}
+                    {slide === slides.length - 1 ? 'Launch Utipal' : 'Continue'}
                   </Text>
                 )}
               </View>
@@ -598,10 +598,10 @@ function CosmicWelcome({
             <Animated.Text
               entering={FadeInUp.duration(700)}
               style={[styles.welcomeWordmark, { color: theme.textPrimary }]}>
-              Cue
+              Utipal
             </Animated.Text>
             <Text style={[styles.welcomeSubtitle, { color: theme.textSecondary }]}>
-              Your screen, understood
+              Your on-screen utility pal
               <Text style={{ color: theme.accentPrimary, opacity: cursorVisible ? 1 : 0.2 }}>_</Text>
             </Text>
           </View>
@@ -615,7 +615,7 @@ function CosmicWelcome({
               ]}>
               <View style={styles.emailHeading}>
                 <Text style={[styles.emailTitle, { color: theme.textPrimary }]}>
-                  {emailMode === 'sign-in' ? 'Welcome back' : 'Create your Cue account'}
+                  {emailMode === 'sign-in' ? 'Welcome back' : 'Create your Utipal account'}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
@@ -671,7 +671,7 @@ function CosmicWelcome({
               <Pressable accessibilityRole="button" onPress={onToggleEmailMode}>
                 <Text style={[styles.emailModeLink, { color: theme.textSecondary }]}>
                   {emailMode === 'sign-in'
-                    ? 'New to Cue? Create an account'
+                    ? 'New to Utipal? Create an account'
                     : 'Already have an account? Sign in'}
                 </Text>
               </Pressable>
@@ -704,7 +704,7 @@ function CosmicWelcome({
           ) : null}
           {!supabaseConfigured ? (
             <Text style={[styles.welcomeHint, { color: theme.textSecondary }]}>
-              Sign-in is unavailable until Supabase is configured. You can still try Cue.
+              Sign-in is unavailable until Supabase is configured. You can still try Utipal.
             </Text>
           ) : null}
           <Pressable accessibilityRole="button" disabled={busy} onPress={onGuest} style={styles.guestLink}>
@@ -714,11 +714,11 @@ function CosmicWelcome({
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onPreview} style={styles.previewLink}>
             <Text style={[styles.previewText, { color: theme.textSecondary }]}>
-              Preview Cue&apos;s walkthrough
+              Preview Utipal&apos;s walkthrough
             </Text>
           </Pressable>
           <Text style={[styles.legalText, { color: theme.textSecondary }]}>
-            By continuing you agree to Cue&apos;s Terms of Service and Privacy Policy.
+            By continuing you agree to Utipal&apos;s Terms of Service and Privacy Policy.
           </Text>
           </View>
         </ScrollView>
