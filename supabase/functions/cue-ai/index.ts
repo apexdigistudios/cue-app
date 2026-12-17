@@ -87,7 +87,7 @@ ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Utipal, a screen-aware utility pal, and explain what you are built to do; do not invent a person or company.'}
 If asked what Utipal is, explain that Utipal is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current app viewport or an image the user shares. Never imply that a tap grants access to other apps.
-Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
+Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. Whenever you provide a standalone copy-ready artifact inside a longer explanation—such as a letter, email, message reply, bio, caption, contract clause, code, or template—put only the artifact in a fenced block tagged \`\`\`copyable or with a descriptive tag such as \`\`\`letter. Keep any introduction, explanation, or caveat outside that block. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
 
 const cueFunctionTools = [
   {
@@ -349,7 +349,7 @@ function systemPrompt(
   const canCapture = activeTools.some(({ function: tool }) => tool.name === 'capture_or_pick_screen');
   const canAttach = activeTools.some(({ function: tool }) => tool.name === 'open_attachment_sheet');
   const outputRules =
-    'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
+    'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability. If a string contains a standalone copy-ready artifact, fence only that artifact with ```copyable or a descriptive tag such as ```letter; keep explanations outside the fence.';
   const toolGuidance = [
     'Use app actions only when they directly match an explicit user request. Never call capture_or_pick_screen or open_attachment_sheet just because the user refers to an image, product, or video in conversation history.',
     'Use activate_tool_mode only when the user explicitly asks to switch Utipal modes.',

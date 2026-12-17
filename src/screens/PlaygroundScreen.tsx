@@ -215,7 +215,11 @@ export default function PlaygroundScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            hitSlop={8}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
             style={[styles.backButton, { backgroundColor: theme.surface, borderColor: theme.borderSubtle }]}>
             <Ionicons name="chevron-back" size={20} color={theme.textPrimary} />
           </Pressable>
@@ -319,6 +323,7 @@ export default function PlaygroundScreen() {
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Return to iPhone home screen"
+                          hitSlop={8}
                           onPress={() => setActiveAppId('home')}
                           style={styles.appBack}>
                           <Ionicons name="chevron-back" size={17} color={theme.accentPrimary} />
@@ -373,8 +378,8 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.md,
   },
   backButton: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: tokens.radius.pill,
     alignItems: 'center',
@@ -508,7 +513,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  appBack: { flexDirection: 'row', alignItems: 'center', minWidth: 60 },
+  appBack: {
+    minWidth: 80,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   appBackText: { fontFamily: typography.body, fontSize: 10 },
   appHeaderTitle: { fontFamily: typography.bodyBold, fontSize: 12 },
   headerSpacer: { width: 60 },

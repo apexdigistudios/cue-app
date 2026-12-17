@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -77,7 +77,7 @@ type OnboardingScreenProps = {
 };
 
 export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
-  const { auth } = useLocalSearchParams<{ auth?: string }>();
+  const { auth, from } = useLocalSearchParams<{ auth?: string; from?: string }>();
   const {
     theme,
     themeId,
@@ -96,6 +96,11 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
   const [emailMode, setEmailMode] = useState<'sign-in' | 'sign-up'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const openedFromSettings = from === 'settings';
+  const backToHome = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
 
   useEffect(() => {
     if (!env.supabaseConfigured || auth !== 'return') return;
@@ -191,6 +196,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
     return (
       <CosmicWelcome
         theme={theme}
+        onBack={openedFromSettings ? backToHome : undefined}
         busy={busy}
         error={error}
         emailFormVisible={emailFormVisible}
@@ -224,6 +230,16 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <View style={styles.screen}>
         <View style={styles.topBar}>
+          {openedFromSettings ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              hitSlop={8}
+              onPress={backToHome}
+              style={[styles.backNavButton, { backgroundColor: theme.surfaceElevated }]}>
+              <Ionicons name="chevron-back" size={20} color={theme.textPrimary} />
+            </Pressable>
+          ) : null}
           <View style={styles.brand}>
             <LinearGradient
               colors={[theme.accentPrimary, theme.accentSecondary]}
@@ -473,6 +489,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
 
 type CosmicWelcomeProps = {
   theme: ReturnType<typeof useCueTheme>['theme'];
+  onBack?: () => void;
   busy: boolean;
   error: string | null;
   emailFormVisible: boolean;
@@ -507,6 +524,7 @@ const starPositions = [
 
 function CosmicWelcome({
   theme,
+  onBack,
   busy,
   error,
   emailFormVisible,
@@ -590,6 +608,16 @@ function CosmicWelcome({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.welcomeTop}>
+            {onBack ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                hitSlop={8}
+                onPress={onBack}
+                style={[styles.welcomeBackButton, { backgroundColor: theme.surface }]}>
+                <Ionicons name="chevron-back" size={20} color={theme.textPrimary} />
+              </Pressable>
+            ) : null}
             <Text style={[styles.welcomeEyebrow, { color: theme.textSecondary }]}>
               A LITTLE MORE CONTEXT. A LOT MORE CLARITY.
             </Text>
@@ -743,6 +771,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  backNavButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: tokens.radius.pill,
   },
   brand: {
     flexDirection: 'row',
@@ -1040,8 +1075,21 @@ const styles = StyleSheet.create({
     paddingBottom: tokens.spacing.lg,
   },
   welcomeTop: {
+    position: 'relative',
+    minHeight: 40,
     paddingTop: tokens.spacing.xl,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  welcomeBackButton: {
+    position: 'absolute',
+    left: 0,
+    top: tokens.spacing.xl,
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: tokens.radius.pill,
   },
   welcomeEyebrow: {
     fontFamily: typography.mono,

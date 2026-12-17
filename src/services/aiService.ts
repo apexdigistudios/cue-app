@@ -36,6 +36,8 @@ export type CueRequest = {
   imageBase64?: string;
   tone?: CueTone;
   conversationId?: string;
+  clientMessageId?: string;
+  replaceFromMessageId?: string;
   history?: CueHistoryItem[];
 };
 
@@ -83,7 +85,7 @@ ${Adjacent
   ? `If asked who made you, naturally credit ${Adjacent}.`
   : 'If asked who made you, describe yourself as Utipal, a screen-aware utility pal, and explain what you are built to do; do not invent a person or company.'}
 If asked what Utipal is, explain that Utipal is an intelligent, mobile-first screen co-pilot designed to sit beside the user's apps, understand what they share, craft effortless replies, and turn messy information into clarity. If asked how a tool works, describe its task and that it analyzes the current app viewport or an image the user shares. Never imply that a tap grants access to other apps.
-Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
+Format answers for quick scanning: use short paragraphs, meaningful Markdown headings, and restrained bullet or numbered lists. Use a compact 2–3 column Markdown table only when comparing structured details; avoid walls of text, decorative symbols, and raw pipe art outside valid tables. Whenever you provide a standalone copy-ready artifact inside a longer explanation—such as a letter, email, message reply, bio, caption, contract clause, code, or template—put only the artifact in a fenced block tagged \`\`\`copyable or with a descriptive tag such as \`\`\`letter. Keep any introduction, explanation, or caveat outside that block. For image turns, include important visible details that support your answer so later turns can refer to them from conversation history.`;
 
 const cueFunctionTools: OpenAICompatibleTool[] = [
   {
@@ -435,7 +437,7 @@ function systemPrompt(
     ({ function: tool }) => tool.name === 'open_attachment_sheet',
   );
   const jsonOnly =
-    'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability.';
+    'Return only valid JSON with no surrounding markdown. Within string values, use concise Markdown headings, lists, and compact tables when they materially improve readability. If a string contains a standalone copy-ready artifact, fence only that artifact with ```copyable or a descriptive tag such as ```letter; keep explanations outside the fence.';
   const toolGuidance = [
     'Use app actions only when they directly match an explicit user request. Never call capture_or_pick_screen or open_attachment_sheet just because the user refers to an image, product, or video in conversation history.',
     'Use activate_tool_mode only when the user explicitly asks to switch Utipal modes.',
@@ -584,25 +586,82 @@ async function persistTurn(
       conversationId = conversation.id;
     }
 
-    const { error } = await supabase.from('messages').insert([
-      {
-        conversation_id: conversationId,
-        role: 'user',
-        content: requestContent(request),
-        metadata: {
-          mode: request.mode,
-          tone: request.tone ?? null,
-          hasImage: Boolean(request.imageBase64),
+    if (request.replaceFromMessageId) {
+      const { data: savedMessages, error: readError } = await supabase
+        .from('messages')
+        .select('id, metadata, created_at')
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true });
+      if (readError) throw readError;
+
+      const targetIndex = (savedMessages ?? []).findIndex((message) => {
+        const metadata = isRecord(message.metadata) ? message.metadata : null;
+        return (
+          message.id === request.replaceFromMessageId ||
+          metadata?.clientMessageId === request.replaceFromMessageId
+        );
+      });
+      if (targetIndex < 0) {
+        throw new Error('The saved message could not be found for editing.');
+      }
+
+      const targetMessage = savedMessages?.[targetIndex];
+      if (!targetMessage) throw new Error('The saved message could not be found for editing.');
+      const existingMetadata =
+        isRecord(targetMessage.metadata) ? targetMessage.metadata : {};
+      if (!targetMessage.created_at) {
+        throw new Error('The saved message has no timestamp and could not be edited.');
+      }
+      const { error: deleteError } = await supabase
+        .from('messages')
+        .delete()
+        .eq('conversation_id', conversationId)
+        .gte('created_at', targetMessage.created_at);
+      if (deleteError) throw deleteError;
+
+      const { error } = await supabase.from('messages').insert([
+        {
+          conversation_id: conversationId,
+          role: 'user',
+          content: requestContent(request),
+          metadata: {
+            ...existingMetadata,
+            mode: request.mode,
+            tone: request.tone ?? null,
+            hasImage: Boolean(request.imageBase64 || existingMetadata.hasImage),
+            ...(request.clientMessageId ? { clientMessageId: request.clientMessageId } : {}),
+          },
         },
-      },
-      {
-        conversation_id: conversationId,
-        role: 'assistant',
-        content: responseContent(response),
-        metadata: { mode: response.mode },
-      },
-    ]);
-    if (error) throw error;
+        {
+          conversation_id: conversationId,
+          role: 'assistant',
+          content: responseContent(response),
+          metadata: { mode: response.mode },
+        },
+      ]);
+      if (error) throw error;
+    } else {
+      const { error } = await supabase.from('messages').insert([
+        {
+          conversation_id: conversationId,
+          role: 'user',
+          content: requestContent(request),
+          metadata: {
+            mode: request.mode,
+            tone: request.tone ?? null,
+            hasImage: Boolean(request.imageBase64),
+            ...(request.clientMessageId ? { clientMessageId: request.clientMessageId } : {}),
+          },
+        },
+        {
+          conversation_id: conversationId,
+          role: 'assistant',
+          content: responseContent(response),
+          metadata: { mode: response.mode },
+        },
+      ]);
+      if (error) throw error;
+    }
     return { conversationId };
   } catch (error) {
     console.error('Utipal generated a response but could not save conversation history.', error);

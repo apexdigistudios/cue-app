@@ -100,7 +100,11 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            hitSlop={8}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
             style={[styles.backButton, { backgroundColor: theme.surfaceElevated }]}>
             <Ionicons name="chevron-back" size={21} color={theme.textPrimary} />
           </Pressable>

@@ -515,7 +515,7 @@ export function CueSideDrawer({
                 accessibilityRole="button"
                 onPress={() => {
                   onClose();
-                  router.push('/onboarding');
+                  router.push({ pathname: '/onboarding', params: { from: 'settings' } });
                 }}
                 style={[styles.onboardingButton, { borderColor: theme.borderSubtle }]}>
                 <Ionicons name="sparkles-outline" size={15} color={theme.textSecondary} />

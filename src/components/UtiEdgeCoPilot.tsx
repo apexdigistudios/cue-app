@@ -48,15 +48,12 @@ const radialToolIds: CueToolId[] = [
   'reply-helper',
   'fact-check',
 ];
-const ARC_WIDTH = 285;
-const ARC_HEIGHT = 270;
+const ARC_WIDTH = 253;
+const ARC_HEIGHT = 232;
 const ARC_CENTER_X = ARC_WIDTH - 24;
 const ARC_CENTER_Y = ARC_HEIGHT / 2;
 const NODE_SIZE = 46;
-const NODE_LABEL_WIDTH = 108;
-const NODE_LABEL_HEIGHT = 22;
-const NODE_LABEL_GAP = 6;
-const RADIAL_RADIUS = 112;
+const RADIAL_RADIUS = 96;
 const RADIAL_ANGLES = [-72, -36, 0, 36, 72];
 const radialNodeGeometry = RADIAL_ANGLES.map((angle) => {
   const radians = (angle * Math.PI) / 180;
@@ -67,8 +64,6 @@ const radialNodeGeometry = RADIAL_ANGLES.map((angle) => {
   return {
     left,
     top,
-    labelTop: (NODE_SIZE - NODE_LABEL_HEIGHT) / 2,
-    labelRight: NODE_SIZE + NODE_LABEL_GAP,
   };
 });
 const replySuggestions = ['Make it more playful', 'Keep it casual', 'Give me a bolder option'];
@@ -128,6 +123,12 @@ export function UtiEdgeCoPilot({
     ? tokens.colors.effects.liquidGlassLightHairline
     : tokens.colors.effects.liquidGlassDarkHairline;
   const specularGradient = [glassSpecular, tokens.colors.effects.transparentWhite] as const;
+  const toolCircleFill = isLightTheme
+    ? tokens.colors.effects.radialToolLightFill
+    : tokens.colors.effects.radialToolDarkFill;
+  const toolCircleBorder = isLightTheme
+    ? tokens.colors.effects.radialToolLightBorder
+    : tokens.colors.effects.radialToolDarkBorder;
 
   const drag = usePanGesture({
     minDistance: 5,
@@ -370,63 +371,22 @@ export function UtiEdgeCoPilot({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Run ${tool.title}`}
+                    accessibilityHint={`Runs ${tool.title} on the current screen.`}
                     onPress={() => void runTool(tool.id)}
                     style={[
                       styles.toolNodeButton,
                       {
-                        backgroundColor: glassFill,
-                        borderColor: glassHairline,
-                        shadowColor: tokens.colors.effects.liquidGlassShadow,
+                        backgroundColor: toolCircleFill,
+                        borderColor: toolCircleBorder,
+                        shadowColor: tokens.colors.effects.shadow,
                       },
                     ]}>
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={specularGradient}
-                      start={{ x: 0.35, y: 0 }}
-                      end={{ x: 0.8, y: 1 }}
-                      style={styles.toolNodeHighlight}
+                    <Ionicons
+                      name={tool.icon}
+                      size={22}
+                      color={tokens.ai.toolTints[tool.tint]}
                     />
-                    <View
-                      pointerEvents="none"
-                      style={[styles.toolNodeRim, { borderColor: glassRim }]}
-                    />
-                    <View
-                      pointerEvents="none"
-                      style={[
-                        styles.toolIconTint,
-                        { backgroundColor: tokens.ai.toolTintSurfaces[tool.tint] },
-                      ]}>
-                      <Ionicons
-                        name={tool.icon}
-                        size={20}
-                        color={tokens.ai.toolTints[tool.tint]}
-                      />
-                    </View>
                   </Pressable>
-                  <View
-                    pointerEvents="none"
-                    style={[
-                      styles.toolLabel,
-                      {
-                        top: radialNodeGeometry[index].labelTop,
-                        right: radialNodeGeometry[index].labelRight,
-                        backgroundColor: glassFill,
-                        borderColor: glassHairline,
-                      },
-                    ]}>
-                    <LinearGradient
-                      pointerEvents="none"
-                      colors={specularGradient}
-                      start={{ x: 0.5, y: 0 }}
-                      end={{ x: 0.5, y: 1 }}
-                      style={styles.labelHighlight}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[styles.toolLabelText, { color: theme.textPrimary }]}>
-                      {tool.title}
-                    </Text>
-                  </View>
                 </Animated.View>
               );
             })}
@@ -657,47 +617,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: tokens.radius.pill,
-    ...tokens.elevation.liquidGlass,
-  },
-  toolNodeHighlight: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: tokens.radius.pill,
-  },
-  toolNodeRim: {
-    ...StyleSheet.absoluteFill,
-    borderWidth: tokens.borders.luminousRim,
-    borderRadius: tokens.radius.pill,
-  },
-  toolIconTint: {
-    width: 30,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: tokens.radius.pill,
-  },
-  toolLabel: {
-    position: 'absolute',
-    width: NODE_LABEL_WIDTH,
-    height: NODE_LABEL_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: tokens.radius.pill,
-  },
-  labelHighlight: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: tokens.radius.pill,
-  },
-  toolLabelText: {
-    zIndex: 1,
-    maxWidth: '100%',
-    paddingHorizontal: tokens.spacing.xs,
-    fontFamily: typography.bodyMedium,
-    fontSize: 10,
-    fontWeight: '600',
-    lineHeight: 12,
-    textAlign: 'center',
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   sheetBackdrop: {
     ...StyleSheet.absoluteFill,

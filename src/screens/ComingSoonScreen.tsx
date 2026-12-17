@@ -25,7 +25,11 @@ export default function ComingSoonScreen({ featureId }: ComingSoonScreenProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            hitSlop={8}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
             style={[styles.backButton, { backgroundColor: theme.surfaceElevated }]}>
             <Ionicons name="chevron-back" size={21} color={theme.textPrimary} />
           </Pressable>
@@ -68,7 +72,12 @@ export default function ComingSoonScreen({ featureId }: ComingSoonScreenProps) {
             </Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              hitSlop={8}
+              onPress={() => {
+                if (router.canGoBack()) router.back();
+                else router.replace('/');
+              }}
               style={styles.backLink}>
               <Text style={[styles.backLinkText, { color: theme.textSecondary }]}>Back</Text>
             </Pressable>

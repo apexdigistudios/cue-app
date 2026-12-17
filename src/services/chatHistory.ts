@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { env } from '@/config/env';
 import { getSupabaseClient } from '@/services/supabase';
 
+import type { CueMode } from '@/services/aiService';
+
 const STORAGE_KEY = '@cue/conversations';
 const MAX_LOCAL_CONVERSATIONS = 30;
 
@@ -13,6 +15,7 @@ export type StoredChatMessage = {
   createdAt: string;
   imageUri?: string;
   hasImage?: boolean;
+  mode?: CueMode;
   thinkingDurationSeconds?: number;
 };
 
@@ -41,6 +44,11 @@ function isStoredMessage(value: unknown): value is StoredChatMessage {
     typeof value.createdAt === 'string' &&
     (value.imageUri === undefined || typeof value.imageUri === 'string') &&
     (value.hasImage === undefined || typeof value.hasImage === 'boolean') &&
+    (value.mode === undefined ||
+      value.mode === 'chat_rizz' ||
+      value.mode === 'screen_qa' ||
+      value.mode === 'summarize' ||
+      value.mode === 'assistant') &&
     (value.thinkingDurationSeconds === undefined ||
       typeof value.thinkingDurationSeconds === 'number')
   );
@@ -173,6 +181,13 @@ export async function loadCueConversation(id: string): Promise<StoredCueConversa
               role: message.role,
               content: message.content,
               createdAt: message.created_at,
+              ...(isRecord(message.metadata) &&
+              (message.metadata.mode === 'chat_rizz' ||
+                message.metadata.mode === 'screen_qa' ||
+                message.metadata.mode === 'summarize' ||
+                message.metadata.mode === 'assistant')
+                ? { mode: message.metadata.mode }
+                : {}),
               ...(isRecord(message.metadata) && message.metadata.hasImage === true
                 ? { hasImage: true }
                 : {}),

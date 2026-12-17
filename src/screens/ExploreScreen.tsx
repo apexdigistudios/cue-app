@@ -88,7 +88,11 @@ export default function ExploreScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            hitSlop={8}
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/');
+            }}
             style={[styles.backButton, { backgroundColor: theme.surface }]}>
             <Ionicons name="chevron-back" size={21} color={theme.textPrimary} />
           </Pressable>
@@ -235,8 +239,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   backButton: {
-    width: 39,
-    height: 39,
+    width: 40,
+    height: 40,
     borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
     alignItems: 'center',

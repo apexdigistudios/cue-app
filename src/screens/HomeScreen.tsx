@@ -171,11 +171,20 @@ export default function HomeScreen() {
 
   const sendPrompt = async (override?: {
     userPrompt: string;
-    image: CueImageAttachment;
-    mode: CueMode;
+    image?: CueImageAttachment;
+    mode?: CueMode;
+    editedMessage?: ChatMessage;
+    previousMessages?: ChatMessage[];
   }) => {
     const userPrompt = override?.userPrompt.trim() ?? prompt.trim();
-    const image = override?.image ?? selectedImage;
+    const image = override?.editedMessage ? undefined : override?.image ?? selectedImage;
+    const previousMessages = override?.previousMessages ?? messages;
+    const editedImageUri = override?.editedMessage?.imageUri;
+    const editedImageBase64 =
+      override?.editedMessage?.imageBase64 ??
+      (editedImageUri?.startsWith('data:image/') ? editedImageUri : undefined);
+    const imageUri = image?.uri ?? editedImageUri;
+    const imageBase64 = image?.base64 ?? editedImageBase64;
     if (loading || capturing) return;
     if (!userPrompt && !image) {
       setNotice('Add a question and choose a Utipal tool to get started.');
@@ -183,7 +192,7 @@ export default function HomeScreen() {
     }
     const submittedPrompt =
       userPrompt || 'Describe this image and note the most important visible details.';
-    const requestMode: CueMode = override?.mode ?? (image
+    const requestMode: CueMode = override?.mode ?? override?.editedMessage?.mode ?? (image || imageBase64
       ? /\b(summarize|summary|summarise|tl;dr|key takeaways)\b/i.test(submittedPrompt)
         ? 'summarize'
         : 'screen_qa'
@@ -191,18 +200,28 @@ export default function HomeScreen() {
         ? 'screen_qa'
         : activeMode ?? 'assistant');
 
-    const history = createHistory(messages);
-    const userMessage: ChatMessage = {
-      id: createMessageId(),
-      role: 'user',
-      content: submittedPrompt,
-      ...(image ? { imageUri: image.uri } : {}),
-      ...(image ? { imageBase64: image.base64, hasImage: true } : {}),
-      createdAt: new Date(),
-    };
+    const history = createHistory(previousMessages);
+    const userMessage: ChatMessage = override?.editedMessage
+      ? {
+          ...override.editedMessage,
+          content: submittedPrompt,
+          mode: requestMode,
+          ...(imageUri ? { imageUri } : {}),
+          ...(imageBase64 ? { imageBase64, hasImage: true } : {}),
+          createdAt: new Date(),
+        }
+      : {
+          id: createMessageId(),
+          role: 'user',
+          content: submittedPrompt,
+          mode: requestMode,
+          ...(imageUri ? { imageUri } : {}),
+          ...(imageBase64 ? { imageBase64, hasImage: true } : {}),
+          createdAt: new Date(),
+        };
     const requestId = ++requestSequence.current;
     const startedAt = currentTimeMs();
-    setMessages((current) => [...current, userMessage]);
+    setMessages([...previousMessages, userMessage]);
     setPrompt('');
     setSelectedImage(undefined);
     setNotice('');
@@ -212,8 +231,10 @@ export default function HomeScreen() {
       const result = await sendCueRequest({
         mode: requestMode,
         userPrompt: submittedPrompt,
-        ...(image ? { imageBase64: image.base64 } : {}),
+        ...(imageBase64 ? { imageBase64 } : {}),
         conversationId,
+        ...(!override?.editedMessage ? { clientMessageId: userMessage.id } : {}),
+        ...(override?.editedMessage ? { replaceFromMessageId: override.editedMessage.id } : {}),
         history,
       });
       if (requestSequence.current !== requestId) return;
@@ -225,7 +246,7 @@ export default function HomeScreen() {
         thinkingDurationSeconds: Math.round((currentTimeMs() - startedAt) / 1000),
         createdAt: new Date(),
       };
-      const completedMessages = [...messages, userMessage, assistantMessage];
+      const completedMessages = [...previousMessages, userMessage, assistantMessage];
       const nextConversationId = result.conversationId ?? conversationId ?? createLocalConversationId();
       setMessages(completedMessages);
       setConversationId(nextConversationId);
@@ -245,6 +266,7 @@ export default function HomeScreen() {
             ...(message.hasImage || message.imageUri || message.imageBase64
               ? { hasImage: true }
               : {}),
+            ...(message.mode ? { mode: message.mode } : {}),
             ...(message.thinkingDurationSeconds !== undefined
               ? { thinkingDurationSeconds: message.thinkingDurationSeconds }
               : {}),
@@ -372,9 +394,34 @@ export default function HomeScreen() {
       const copied = await Clipboard.setStringAsync(answer);
       if (!copied) throw new Error('Clipboard access is unavailable.');
       setNotice('Copied Utipal’s answer.');
+      return true;
     } catch (error: unknown) {
       setNotice(getCueErrorMessage(error));
+      return false;
     }
+  };
+
+  const resendEditedMessage = async (message: ChatMessage, content: string) => {
+    if (loading || capturing) return;
+    const messageIndex = messages.findIndex((item) => item.id === message.id);
+    if (messageIndex < 0) {
+      setNotice('That message is no longer in this conversation.');
+      return;
+    }
+    if (
+      message.hasImage &&
+      !message.imageBase64 &&
+      !message.imageUri?.startsWith('data:image/')
+    ) {
+      setNotice('This saved image is unavailable. Attach it again before editing this message.');
+      return;
+    }
+    await sendPrompt({
+      userPrompt: content,
+      mode: message.mode ?? 'assistant',
+      editedMessage: { ...message, content },
+      previousMessages: messages.slice(0, messageIndex),
+    });
   };
 
   const startNewChat = () => {
@@ -517,9 +564,9 @@ export default function HomeScreen() {
                   <ChatMessageRow
                     key={message.id}
                     message={message}
-                    onCopy={
-                      message.role === 'assistant' ? (value) => void copyAnswer(value) : undefined
-                    }
+                    disabled={loading || capturing}
+                    onCopy={copyAnswer}
+                    onResendEdit={message.role === 'user' ? resendEditedMessage : undefined}
                   />
                 ))}
                 {loading ? <ThinkingStatus /> : null}
