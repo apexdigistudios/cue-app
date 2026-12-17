@@ -86,6 +86,22 @@ export const tokens = {
       extractText: '#5E7CE2',
       actionItems: '#FF6B4A',
     },
+    radialToolTints: {
+      dark: {
+        translate: '#62A9FF',
+        summarize: '#9A96FF',
+        explain: '#FFB454',
+        reply: '#6BE28B',
+        factCheck: '#55DED7',
+      },
+      light: {
+        translate: '#0057B8',
+        summarize: '#4543B5',
+        explain: '#9A4D00',
+        reply: '#168A35',
+        factCheck: '#007A75',
+      },
+    },
     toolTintSurfaces: {
       translate: 'rgba(0,122,255,0.14)',
       summarize: 'rgba(88,86,214,0.14)',

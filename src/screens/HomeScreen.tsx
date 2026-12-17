@@ -323,7 +323,7 @@ export default function HomeScreen() {
     }
   };
 
-  const runTool = async (toolId: CueToolId) => {
+  const runTool = async (toolId: CueToolId, extraPrompt?: string) => {
     if (loading || captureInProgress.current) return;
     const tool = cueTools.find((item) => item.id === toolId);
     if (!tool) {
@@ -351,8 +351,9 @@ export default function HomeScreen() {
       setNotice(`Snapshot added to chat. Utipal is running ${tool.title}…`);
       captureInProgress.current = false;
       setCapturing(false);
-      const taskPrompt = prompt.trim()
-        ? `${tool.prompt}\n\nPlease also follow this request: ${prompt.trim()}`
+      const requestPrompt = extraPrompt ?? prompt.trim();
+      const taskPrompt = requestPrompt
+        ? `${tool.prompt}\n\nPlease also follow this request: ${requestPrompt}`
         : tool.prompt;
       await sendPrompt({ userPrompt: taskPrompt, image, mode: tool.mode });
     } catch (cause: unknown) {
@@ -365,6 +366,14 @@ export default function HomeScreen() {
         setCapturing(false);
       }
     }
+  };
+
+  const stopCurrentRequest = () => {
+    requestSequence.current += 1;
+    captureInProgress.current = false;
+    setCapturing(false);
+    setLoading(false);
+    setNotice('Response stopped.');
   };
 
   const openConversation = async (id: string) => {
@@ -443,6 +452,7 @@ export default function HomeScreen() {
     notice.startsWith('Image attached') ||
     notice.startsWith('Capturing') ||
     notice.startsWith('Snapshot added') ||
+    notice.startsWith('Response stopped') ||
     notice.startsWith('📝') ||
     notice.startsWith('🔍') ||
     notice.startsWith('🌐') ||
@@ -585,6 +595,7 @@ export default function HomeScreen() {
               value={prompt}
               selectedImageUri={selectedImage?.uri}
               loading={loading || capturing}
+              onStop={stopCurrentRequest}
               activeMode={activeMode}
               onClearMode={() => setActiveMode(null)}
               onChangeText={(value) => {
@@ -598,6 +609,9 @@ export default function HomeScreen() {
               }
               onRemoveImage={() => setSelectedImage(undefined)}
               onSelectTool={(tool) => void runTool(tool)}
+              onSelectQuickCommand={(tool, extraPrompt) =>
+                void runTool(tool, extraPrompt)
+              }
             />
           </View>
         </KeyboardAvoidingView>

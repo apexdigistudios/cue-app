@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { useEffect, useRef, useState } from 'react';
-import type { ComponentRef, RefObject } from 'react';
+import type { ComponentProps, ComponentRef, RefObject } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -41,20 +41,40 @@ type UtiEdgeCoPilotProps = {
 
 type OverlayStage = 'resting' | 'open' | 'hidden' | 'sheet';
 
-const radialToolIds: CueToolId[] = [
+const radialToolIds = [
   'summarize',
   'explain',
   'translate',
   'reply-helper',
   'fact-check',
-];
+] as const satisfies readonly CueToolId[];
+const radialToolIcons: Record<
+  (typeof radialToolIds)[number],
+  ComponentProps<typeof Ionicons>['name']
+> = {
+  summarize: 'document-text',
+  explain: 'bulb',
+  translate: 'language',
+  'reply-helper': 'chatbubble-ellipses',
+  'fact-check': 'shield-checkmark',
+};
+const radialToolColorKeys: Record<
+  (typeof radialToolIds)[number],
+  keyof typeof tokens.ai.radialToolTints.dark
+> = {
+  summarize: 'summarize',
+  explain: 'explain',
+  translate: 'translate',
+  'reply-helper': 'reply',
+  'fact-check': 'factCheck',
+};
 const ARC_WIDTH = 253;
 const ARC_HEIGHT = 232;
 const ARC_CENTER_X = ARC_WIDTH - 24;
 const ARC_CENTER_Y = ARC_HEIGHT / 2;
 const NODE_SIZE = 46;
-const RADIAL_RADIUS = 96;
-const RADIAL_ANGLES = [-72, -36, 0, 36, 72];
+const RADIAL_RADIUS = 92;
+const RADIAL_ANGLES = [-58, -29, 0, 29, 58];
 const radialNodeGeometry = RADIAL_ANGLES.map((angle) => {
   const radians = (angle * Math.PI) / 180;
   const centerX = ARC_CENTER_X - RADIAL_RADIUS * Math.cos(radians);
@@ -382,9 +402,9 @@ export function UtiEdgeCoPilot({
                       },
                     ]}>
                     <Ionicons
-                      name={tool.icon}
+                      name={radialToolIcons[toolId]}
                       size={22}
-                      color={tokens.ai.toolTints[tool.tint]}
+                      color={tokens.ai.radialToolTints[theme.mode][radialToolColorKeys[toolId]]}
                     />
                   </Pressable>
                 </Animated.View>
@@ -569,7 +589,7 @@ const styles = StyleSheet.create({
   },
   edgeHub: {
     position: 'absolute',
-    right: 0,
+    right: tokens.spacing.zero,
     top: ARC_CENTER_Y - 44,
     width: 48,
     height: 88,
@@ -591,6 +611,7 @@ const styles = StyleSheet.create({
     top: 4,
     bottom: 4,
     left: 4,
+    right: 4,
     borderWidth: tokens.borders.luminousRim,
     borderRightWidth: 0,
     borderTopLeftRadius: 40,

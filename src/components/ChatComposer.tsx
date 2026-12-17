@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import {
   Image,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,6 +16,7 @@ import {
 import Animated, {
   FadeIn,
   FadeOut,
+  LinearTransition,
 } from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
@@ -61,9 +63,11 @@ type ChatComposerProps = {
   onSubmit: () => void;
   onPressAttachment: () => void;
   onPressVoice: () => void;
+  onStop: () => void;
   onRemoveImage: () => void;
   onClearMode: () => void;
   onSelectTool: (tool: ComposerToolId) => void;
+  onSelectQuickCommand: (tool: ComposerToolId, extraPrompt: string) => void;
 };
 
 const modeLabels: Record<
@@ -101,13 +105,24 @@ export function ChatComposer({
   onSubmit,
   onPressAttachment,
   onPressVoice,
+  onStop,
   onRemoveImage,
   onClearMode,
   onSelectTool,
+  onSelectQuickCommand,
 }: ChatComposerProps) {
   const { theme } = useCueTheme();
-  const [inputHeight, setInputHeight] = useState(34);
+  const [inputHeight, setInputHeight] = useState(24);
+  const [inputScrollable, setInputScrollable] = useState(false);
   const [toolsVisible, setToolsVisible] = useState(false);
+  const slashCommands = value.startsWith('/');
+  const inputMaxHeight = slashCommands
+    ? selectedImageUri
+      ? 60
+      : 80
+    : selectedImageUri
+      ? 96
+      : 144;
   const hasDraft = value.trim().length > 0 || Boolean(selectedImageUri);
 
   return (
@@ -121,40 +136,14 @@ export function ChatComposer({
           }}
         />
       ) : null}
-      <SpringButton
-        accessibilityLabel="Open attachments and actions"
-        disabled={loading}
-        onPress={onPressAttachment}
-        style={[styles.plusButton, { backgroundColor: theme.surfacePill }]}>
-        <Ionicons name="add" size={22} color={theme.textPrimary} />
-      </SpringButton>
-
       <View
         style={[
-          styles.capsule,
+          styles.composerBox,
           {
-            backgroundColor: theme.surfacePill,
-            borderColor: theme.borderHairline,
+            backgroundColor: theme.surfaceElevated,
+            borderColor: theme.borderSubtle,
           },
         ]}>
-        {activeMode ? (
-          <View style={[styles.modeBadge, { backgroundColor: theme.ai.softTint }]}>
-            <Ionicons
-              name={modeLabels[activeMode].icon}
-              size={14}
-              color={modeLabels[activeMode].color}
-            />
-            <Text style={[styles.modeBadgeText, { color: modeLabels[activeMode].color }]}>
-              {modeLabels[activeMode].label}
-            </Text>
-            <SpringButton
-              accessibilityLabel={`Remove ${modeLabels[activeMode].label} mode`}
-              onPress={onClearMode}
-              style={styles.modeClearButton}>
-              <Ionicons name="close" size={14} color={theme.accentPrimary} />
-            </SpringButton>
-          </View>
-        ) : null}
         {selectedImageUri ? (
           <View style={styles.attachmentPreview}>
             <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
@@ -166,80 +155,159 @@ export function ChatComposer({
             </SpringButton>
           </View>
         ) : null}
-        <View style={styles.inputRow}>
+        <Animated.View
+          layout={LinearTransition.duration(160)}
+          style={[
+            styles.inputWrap,
+            { height: Math.min(inputHeight, inputMaxHeight) },
+          ]}>
           <TextInput
             accessibilityLabel="Ask Utipal anything"
-            placeholder="Ask Utipal anything..."
+            placeholder="Ask Utipal anything, or type / for tools..."
             placeholderTextColor={theme.textPlaceholder}
             value={value}
             multiline
-            scrollEnabled={false}
+            scrollEnabled={inputScrollable || inputHeight > inputMaxHeight}
             autoCorrect={false}
             spellCheck={false}
             onContentSizeChange={(event) => {
               const contentHeight = event.nativeEvent.contentSize?.height;
               if (typeof contentHeight === 'number') {
-                setInputHeight(Math.max(34, Math.min(120, contentHeight)));
+                setInputHeight(Math.max(24, Math.min(inputMaxHeight, contentHeight)));
+                setInputScrollable(contentHeight > inputMaxHeight);
               }
             }}
             onChangeText={(text) => {
               onChangeText(text);
-              if (!text) setInputHeight(34);
+              if (!text) {
+                setInputHeight(24);
+                setInputScrollable(false);
+              }
             }}
             onSubmitEditing={onSubmit}
             returnKeyType="send"
-            textAlignVertical="center"
+            textAlignVertical="top"
             underlineColorAndroid="transparent"
             style={[
               styles.input,
-              { color: theme.textPrimary, height: inputHeight },
+              { color: theme.textPrimary },
               Platform.OS === 'web'
                 ? ({ outlineStyle: 'none' } as unknown as TextStyle)
                 : null,
             ]}
           />
-          <SpringButton
-            accessibilityLabel="Open Utipal tools"
-            disabled={loading}
-            onPress={() => setToolsVisible((visible) => !visible)}
-            style={styles.libraryButton}>
-            <Ionicons name="library-outline" size={19} color={theme.textSecondary} />
-          </SpringButton>
-          <Animated.View
-            key={hasDraft ? 'send' : 'voice'}
-            entering={FadeIn.duration(150)}
-            exiting={FadeOut.duration(110)}>
+        </Animated.View>
+        {slashCommands ? (
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.commandStrip}>
+            {quickCommands.map((command) => (
+              <SpringButton
+                key={command.tool}
+                accessibilityLabel={`Run ${command.label.slice(1)}`}
+                disabled={loading}
+                onPress={() => {
+                  const extraPrompt = value.replace(/^\/\S*\s*/, '').trim();
+                  onSelectQuickCommand(command.tool, extraPrompt);
+                }}
+                style={[
+                  styles.commandChip,
+                  { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle },
+                ]}>
+                <Text style={[styles.commandText, { color: theme.textSecondary }]}>
+                  {command.label}
+                </Text>
+              </SpringButton>
+            ))}
+          </ScrollView>
+        ) : null}
+        <View style={styles.actionBar}>
+          <View style={styles.leftActions}>
             <SpringButton
-              accessibilityLabel={hasDraft ? 'Send message to Utipal' : 'Voice input'}
-              disabled={hasDraft && loading}
-              onPress={hasDraft ? onSubmit : onPressVoice}
-              style={[
-                styles.trailingButton,
-                {
-                  backgroundColor: theme.contrastButtonBg,
-                },
-                hasDraft && loading ? styles.disabled : null,
-              ]}>
-              {hasDraft ? (
-                <Ionicons name="arrow-up" size={19} color={theme.contrastButtonIcon} />
-              ) : (
-                <Ionicons name="pulse-outline" size={18} color={theme.contrastButtonIcon} />
-              )}
+              accessibilityLabel="Open attachments and actions"
+              disabled={loading}
+              onPress={onPressAttachment}
+              style={[styles.plusButton, { backgroundColor: theme.surfacePill }]}>
+              <Ionicons name="add" size={22} color={theme.textPrimary} />
             </SpringButton>
-          </Animated.View>
+            {activeMode ? (
+              <View
+                style={[
+                  styles.modeBadge,
+                  {
+                    backgroundColor: theme.ai.softTint,
+                    maxWidth: selectedImageUri ? 118 : 156,
+                  },
+                ]}>
+                <Ionicons
+                  name={modeLabels[activeMode].icon}
+                  size={14}
+                  color={modeLabels[activeMode].color}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.modeBadgeText, { color: modeLabels[activeMode].color }]}>
+                  {modeLabels[activeMode].label}
+                </Text>
+                <SpringButton
+                  accessibilityLabel={`Remove ${modeLabels[activeMode].label} mode`}
+                  onPress={onClearMode}
+                  style={styles.modeClearButton}>
+                  <Ionicons name="close" size={14} color={theme.accentPrimary} />
+                </SpringButton>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.rightActions}>
+            <SpringButton
+              accessibilityLabel="Open Utipal tools"
+              disabled={loading}
+              onPress={() => setToolsVisible((visible) => !visible)}
+              style={styles.libraryButton}>
+              <Ionicons name="library-outline" size={19} color={theme.textSecondary} />
+            </SpringButton>
+            <Animated.View
+              key={loading ? 'stop' : hasDraft ? 'send' : 'voice'}
+              entering={FadeIn.duration(150)}
+              exiting={FadeOut.duration(110)}>
+              <SpringButton
+                accessibilityLabel={loading ? 'Stop response' : hasDraft ? 'Send message to Utipal' : 'Voice input'}
+                onPress={loading ? onStop : hasDraft ? onSubmit : onPressVoice}
+                style={[
+                  styles.trailingButton,
+                  { backgroundColor: theme.contrastButtonBg },
+                ]}>
+                {loading ? (
+                  <Ionicons name="stop" size={15} color={theme.contrastButtonIcon} />
+                ) : hasDraft ? (
+                  <Ionicons name="arrow-up" size={19} color={theme.contrastButtonIcon} />
+                ) : (
+                  <Ionicons name="pulse-outline" size={18} color={theme.contrastButtonIcon} />
+                )}
+              </SpringButton>
+            </Animated.View>
+          </View>
         </View>
       </View>
     </View>
   );
 }
 
+const quickCommands: { label: string; tool: ComposerToolId }[] = [
+  { label: '/summarize', tool: 'summarize' },
+  { label: '/explain', tool: 'explain' },
+  { label: '/translate', tool: 'translate' },
+  { label: '/reply', tool: 'reply-helper' },
+  { label: '/fact-check', tool: 'fact-check' },
+];
+
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
     zIndex: 2,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: tokens.spacing.sm,
+    width: '100%',
   },
   buttonHit: {
     flex: 1,
@@ -247,24 +315,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   plusButton: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: tokens.radius.pill,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
   },
-  capsule: {
+  composerBox: {
     flex: 1,
     minWidth: 0,
-    minHeight: 46,
-    borderWidth: tokens.spacing.hairline,
-    borderRadius: tokens.radius.pill,
+    maxHeight: 200,
+    borderWidth: 1,
+    borderRadius: 24,
     borderCurve: 'continuous',
-    paddingHorizontal: 7,
-    paddingTop: 5,
-    paddingBottom: 5,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingTop: tokens.spacing.sm,
+    paddingBottom: tokens.spacing.xs,
     shadowColor: tokens.colors.dark.canvas,
     shadowOpacity: 0.12,
     shadowRadius: 14,
@@ -272,17 +339,14 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   modeBadge: {
-    alignSelf: 'flex-start',
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: tokens.radius.pill,
-    marginLeft: 5,
-    marginTop: 4,
     paddingLeft: 9,
     paddingRight: 4,
     minHeight: 25,
     gap: 5,
-    marginBottom: 1,
   },
   modeBadgeText: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,
@@ -295,7 +359,6 @@ const styles = StyleSheet.create({
   },
   attachmentPreview: {
     alignSelf: 'flex-start',
-    marginLeft: 5,
     marginTop: 2,
     marginBottom: 4,
     position: 'relative',
@@ -319,26 +382,58 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: tokens.colors.dark.hairline,
   },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    minHeight: 34,
-    gap: 2,
-  },
   input: {
     flex: 1,
+    width: '100%',
     minWidth: 0,
-    minHeight: 34,
-    maxHeight: 120,
-    paddingHorizontal: 5,
-    paddingVertical: 6,
+    minHeight: 24,
+    paddingHorizontal: 0,
+    paddingVertical: 2,
     fontFamily: tokens.typography.fontFamily.body,
     fontSize: tokens.typography.size.body,
     lineHeight: 21,
   },
+  inputWrap: {
+    minHeight: 24,
+    marginBottom: tokens.spacing.xs,
+  },
+  commandStrip: {
+    gap: tokens.spacing.xs,
+    paddingBottom: tokens.spacing.sm,
+  },
+  commandChip: {
+    minHeight: 28,
+    borderWidth: tokens.spacing.hairline,
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: tokens.spacing.sm,
+  },
+  commandText: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
+  },
+  actionBar: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: tokens.spacing.xs,
+  },
+  leftActions: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs,
+  },
+  rightActions: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xxs,
+  },
   libraryButton: {
     width: 32,
-    height: 34,
+    height: 36,
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
@@ -350,9 +445,5 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 0,
-  },
-  disabled: {
-    opacity: 0.55,
   },
 });
