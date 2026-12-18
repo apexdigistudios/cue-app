@@ -10,6 +10,7 @@ import type { Session } from '@supabase/supabase-js';
 import { env } from '@/config/env';
 import { getAuthSession, watchAuthSession } from '@/services/authService.shared';
 import { registerDeviceForPushNotifications } from '@/services/pushService';
+import { ChatHandoffProvider } from '@/state/ChatHandoffContext';
 import { CueThemeProvider, useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
@@ -47,9 +48,11 @@ export default function RootLayout() {
 
   return (
     <CueThemeProvider>
-      <GestureHandlerRootView style={styles.gestureRoot}>
-        <CueApp />
-      </GestureHandlerRootView>
+      <ChatHandoffProvider>
+        <GestureHandlerRootView style={styles.gestureRoot}>
+          <CueApp />
+        </GestureHandlerRootView>
+      </ChatHandoffProvider>
     </CueThemeProvider>
   );
 }

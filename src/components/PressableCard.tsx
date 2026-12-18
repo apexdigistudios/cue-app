@@ -8,11 +8,12 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 
-import { tokens } from '@/theme/tokens';
+import { MOTION } from '@/theme/motion';
 
 type PressableCardProps = Omit<PressableProps, 'children' | 'style'> & {
   children: ReactNode;
@@ -21,9 +22,10 @@ type PressableCardProps = Omit<PressableProps, 'children' | 'style'> & {
 
 export function PressableCard({ children, style, ...props }: PressableCardProps) {
   const scale = useSharedValue(1);
+  const reduceMotion = useReducedMotion();
 
   const animateScale = (toValue: number) => {
-    scale.value = withSpring(toValue, tokens.springs.standard);
+    if (!reduceMotion) scale.value = withSpring(toValue, MOTION.standardSpring);
   };
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -36,7 +38,7 @@ export function PressableCard({ children, style, ...props }: PressableCardProps)
         {...props}
         style={styles.pressable}
         onPressIn={(event) => {
-          animateScale(tokens.springs.buttonPressScale);
+          animateScale(MOTION.pressScale);
           props.onPressIn?.(event);
         }}
         onPressOut={(event) => {

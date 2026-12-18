@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,14 +13,17 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
 
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { sendCueRequest, type CueResponse } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { MOTION } from '@/theme/motion';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
@@ -62,8 +64,6 @@ const copy: Record<CueContext, { title: string; subtitle: string; suggestion: st
   },
 };
 
-const SPRING = { damping: 20, stiffness: 260, mass: 0.9 };
-
 export default function CueBottomModal({
   visible,
   context = 'general',
@@ -71,6 +71,7 @@ export default function CueBottomModal({
   onClose,
 }: CueBottomModalProps) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const { height } = useWindowDimensions();
   const [prompt, setPrompt] = useState('');
   const [notice, setNotice] = useState('');
@@ -84,8 +85,12 @@ export default function CueBottomModal({
   const content = copy[context];
 
   useEffect(() => {
-    translateY.value = withSpring(visible ? 0 : sheetHeight + 24, SPRING);
-  }, [visible, sheetHeight, translateY]);
+    translateY.value = reduceMotion
+      ? visible
+        ? 0
+        : sheetHeight + 24
+      : withSpring(visible ? 0 : sheetHeight + 24, MOTION.sheetSpring);
+  }, [reduceMotion, visible, sheetHeight, translateY]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setAnimationReady(true));
@@ -165,6 +170,7 @@ export default function CueBottomModal({
           style={styles.sheetContent}
           contentContainerStyle={styles.sheetContentInner}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
             <View style={styles.headerCopy}>
@@ -219,7 +225,7 @@ export default function CueBottomModal({
                 end={{ x: 1, y: 1 }}
                 style={styles.sendGradient}>
                 {loading ? (
-                  <ActivityIndicator size="small" color={theme.textPrimary} />
+                  <UtipalLogoMark animated state="thinking" size={25} />
                 ) : (
                   <Text style={[styles.sendIcon, { color: theme.textPrimary }]}>{'>'}</Text>
                 )}

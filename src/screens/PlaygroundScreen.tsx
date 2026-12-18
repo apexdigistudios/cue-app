@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { UtiEdgeCoPilot } from '@/components/UtiEdgeCoPilot';
+import { useChatHandoff } from '@/state/ChatHandoffContext';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
@@ -196,6 +197,7 @@ function DemoAppBody({
 
 export default function PlaygroundScreen() {
   const { theme } = useCueTheme();
+  const { publishHandoff } = useChatHandoff();
   const { width, height } = useWindowDimensions();
   const phoneWidth = Math.min(370, width - 32);
   const phoneHeight = Math.min(phoneWidth * 2.12, height - 122);
@@ -346,6 +348,11 @@ export default function PlaygroundScreen() {
               <UtiEdgeCoPilot
                 captureTarget={phoneScreenRef}
                 screenHeight={displayHeight}
+                onExpand={(handoff) => {
+                  publishHandoff(handoff);
+                  if (router.canGoBack()) router.back();
+                  else router.replace('/');
+                }}
                 screenText={
                   app?.context ??
                   'Simulated iPhone home screen with the time and weather widget, app grid, and dock.'

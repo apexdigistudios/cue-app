@@ -7,7 +7,6 @@ import {
 } from 'react-native-gesture-handler';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -21,11 +20,12 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { CueOrb } from '@/components/CueOrb';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { sendCueRequest } from '@/services/aiService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { MOTION } from '@/theme/motion';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
@@ -35,9 +35,8 @@ type CueFloatingBubbleProps = {
   demoWidth?: number;
 };
 
-const ORB_SIZE = 82;
+const MASCOT_SIZE = 82;
 const DOCK_INSET = 10;
-const SPRING = { damping: 17, stiffness: 190, mass: 0.8 };
 const suggestions = ['Help me reply', 'Summarize this', 'Explain this scene'];
 
 export function CueFloatingBubble({
@@ -57,19 +56,19 @@ export function CueFloatingBubble({
   const viewportWidth = demo ? demoWidth ?? windowWidth : windowWidth;
   const viewportHeight = demo ? 228 : windowHeight;
   const positionX = useSharedValue(
-    Math.max(DOCK_INSET, viewportWidth - ORB_SIZE - DOCK_INSET),
+    Math.max(DOCK_INSET, viewportWidth - MASCOT_SIZE - DOCK_INSET),
   );
   const positionY = useSharedValue(
-    Math.max(DOCK_INSET, Math.min(viewportHeight * 0.53, viewportHeight - ORB_SIZE - DOCK_INSET)),
+    Math.max(DOCK_INSET, Math.min(viewportHeight * 0.53, viewportHeight - MASCOT_SIZE - DOCK_INSET)),
   );
-  const panelWidth = useSharedValue(ORB_SIZE);
-  const panelHeight = useSharedValue(ORB_SIZE);
+  const panelWidth = useSharedValue(MASCOT_SIZE);
+  const panelHeight = useSharedValue(MASCOT_SIZE);
   const dragStartX = useSharedValue(0);
   const dragStartY = useSharedValue(0);
   const isDragging = useSharedValue(0);
   const dragOpacity = useSharedValue(1);
 
-  const cardWidth = Math.max(ORB_SIZE, Math.min(328, viewportWidth - DOCK_INSET * 2));
+  const cardWidth = Math.max(MASCOT_SIZE, Math.min(328, viewportWidth - DOCK_INSET * 2));
   const cardHeight = demo ? 194 : 316;
 
   useEffect(() => {
@@ -80,17 +79,17 @@ export function CueFloatingBubble({
   const togglePanel = () => {
     const nextExpanded = !expanded;
     setExpanded(nextExpanded);
-    panelWidth.value = withSpring(nextExpanded ? cardWidth : ORB_SIZE, SPRING);
-    panelHeight.value = withSpring(nextExpanded ? cardHeight : ORB_SIZE, SPRING);
+    panelWidth.value = withSpring(nextExpanded ? cardWidth : MASCOT_SIZE, MOTION.dragSpring);
+    panelHeight.value = withSpring(nextExpanded ? cardHeight : MASCOT_SIZE, MOTION.dragSpring);
 
     const dockLeft = positionX.value + panelWidth.value / 2 < viewportWidth / 2;
     positionX.value = withSpring(
       dockLeft
         ? DOCK_INSET
         : viewportWidth -
-            (nextExpanded ? cardWidth : ORB_SIZE) -
+            (nextExpanded ? cardWidth : MASCOT_SIZE) -
             DOCK_INSET,
-      SPRING,
+      MOTION.dragSpring,
     );
     if (nextExpanded) {
       positionY.value = withSpring(
@@ -98,7 +97,7 @@ export function CueFloatingBubble({
           DOCK_INSET,
           Math.min(positionY.value, viewportHeight - cardHeight - DOCK_INSET),
         ),
-        SPRING,
+        MOTION.dragSpring,
       );
     }
   };
@@ -109,7 +108,7 @@ export function CueFloatingBubble({
     onActivate: () => {
       'worklet';
       isDragging.value = 1;
-      dragOpacity.value = withSpring(0.94, SPRING);
+      dragOpacity.value = withSpring(0.94, MOTION.dragSpring);
       dragStartX.value = positionX.value;
       dragStartY.value = positionY.value;
     },
@@ -134,11 +133,11 @@ export function CueFloatingBubble({
       'worklet';
       if (!isDragging.value) return;
       isDragging.value = 0;
-      dragOpacity.value = withSpring(1, SPRING);
+      dragOpacity.value = withSpring(1, MOTION.dragSpring);
       const dockLeft = positionX.value + panelWidth.value / 2 < viewportWidth / 2;
       positionX.value = withSpring(
         dockLeft ? DOCK_INSET : viewportWidth - panelWidth.value - DOCK_INSET,
-        SPRING,
+        MOTION.dragSpring,
       );
       positionY.value = withSpring(
         Math.max(
@@ -148,7 +147,7 @@ export function CueFloatingBubble({
             viewportHeight - panelHeight.value - DOCK_INSET,
           ),
         ),
-        SPRING,
+        MOTION.dragSpring,
       );
     },
   });
@@ -156,14 +155,14 @@ export function CueFloatingBubble({
   const positionStyle = useAnimatedStyle(() => {
     if (!animationReady) {
       return {
-        width: ORB_SIZE,
-        height: ORB_SIZE,
+        width: MASCOT_SIZE,
+        height: MASCOT_SIZE,
         transform: [
-          { translateX: Math.max(DOCK_INSET, viewportWidth - ORB_SIZE - DOCK_INSET) },
+          { translateX: Math.max(DOCK_INSET, viewportWidth - MASCOT_SIZE - DOCK_INSET) },
           {
             translateY: Math.max(
               DOCK_INSET,
-              Math.min(viewportHeight * 0.53, viewportHeight - ORB_SIZE - DOCK_INSET),
+              Math.min(viewportHeight * 0.53, viewportHeight - MASCOT_SIZE - DOCK_INSET),
             ),
           },
         ],
@@ -228,7 +227,7 @@ export function CueFloatingBubble({
           {
             backgroundColor: expanded ? theme.surface : 'transparent',
             borderColor: expanded ? theme.borderSubtle : 'transparent',
-            borderRadius: expanded ? 26 : ORB_SIZE / 2,
+            borderRadius: expanded ? 26 : MASCOT_SIZE / 2,
             overflow: expanded ? 'hidden' : 'visible',
           },
           positionStyle,
@@ -244,8 +243,9 @@ export function CueFloatingBubble({
             <View style={styles.panelHeader}>
               <GestureDetector gesture={panGesture}>
                 <View style={styles.panelDragHandle}>
-                  <CueOrb
-                    mood="curious"
+                  <UtipalLogoMark
+                    animated
+                    state="listening"
                     size={42}
                     onPress={togglePanel}
                     accessibilityLabel="Collapse the Utipal assistant"
@@ -313,7 +313,7 @@ export function CueFloatingBubble({
                   end={{ x: 1, y: 1 }}
                   style={[styles.sendGradient, demo && styles.demoSendGradient]}>
                   {loading ? (
-                    <ActivityIndicator size="small" color={theme.background} />
+                    <UtipalLogoMark animated state="thinking" size={24} />
                   ) : (
                     <Text style={[styles.sendGlyph, { color: theme.background }]}>{'>'}</Text>
                   )}
@@ -367,10 +367,11 @@ export function CueFloatingBubble({
           </View>
         ) : (
           <GestureDetector gesture={panGesture}>
-            <View style={styles.orbHandle}>
-              <CueOrb
-                mood="fadedEdge"
-                size={ORB_SIZE}
+            <View style={styles.mascotHandle}>
+              <UtipalLogoMark
+                animated
+                state={loading ? 'thinking' : answer ? 'done' : 'idle'}
+                size={MASCOT_SIZE}
                 onPress={togglePanel}
                 accessibilityLabel="Wake Utipal assistant"
               />
@@ -405,11 +406,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 16,
   },
-  orbHandle: {
+  mascotHandle: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: ORB_SIZE,
-    height: ORB_SIZE,
+    width: MASCOT_SIZE,
+    height: MASCOT_SIZE,
   },
   expandedContent: {
     flex: 1,

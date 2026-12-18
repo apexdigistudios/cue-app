@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   FadeInUp,
+  useReducedMotion,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -10,12 +11,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { CueOrb } from '@/components/CueOrb';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { MOTION } from '@/theme/motion';
 import { typography } from '@/theme/typography';
 
 export function ThinkingStatus() {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const [phase, setPhase] = useState<'Thinking...' | 'Working...'>('Thinking...');
   const pulse = useSharedValue(0.58);
 
@@ -42,11 +45,22 @@ export function ThinkingStatus() {
 
   return (
     <Animated.View
-      entering={FadeInUp.springify().damping(20).stiffness(260)}
+      entering={
+        reduceMotion
+          ? undefined
+          : FadeInUp.springify()
+              .damping(MOTION.standardSpring.damping)
+              .stiffness(MOTION.standardSpring.stiffness)
+      }
       style={styles.row}
       accessibilityLiveRegion="polite">
-      <View pointerEvents="none" style={styles.orb}>
-        <CueOrb mood="thinking" size={27} accessibilityLabel="Utipal is thinking" />
+      <View pointerEvents="none" style={styles.mascot}>
+        <UtipalLogoMark
+          animated
+          state="thinking"
+          size={27}
+          accessibilityLabel="Utipal is thinking"
+        />
       </View>
       <Animated.Text style={[styles.label, { color: theme.accentPrimary }, pulseStyle]}>
         {phase}
@@ -64,7 +78,7 @@ const styles = StyleSheet.create({
     marginTop: 9,
     marginBottom: 10,
   },
-  orb: {
+  mascot: {
     width: 28,
     height: 30,
     alignItems: 'center',

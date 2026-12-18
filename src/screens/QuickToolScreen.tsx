@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import {
   sendCueRequest,
   type CueResponse,
@@ -201,7 +201,7 @@ export function QuickToolScreen({ mode }: QuickToolScreenProps) {
               end={{ x: 1, y: 1 }}
               style={styles.runGradient}>
               {loading ? (
-                <ActivityIndicator size="small" color={tokens.ai.onAccent} />
+                <UtipalLogoMark animated state="thinking" size={24} />
               ) : (
                 <Ionicons name="sparkles-outline" size={16} color={tokens.ai.onAccent} />
               )}

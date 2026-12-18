@@ -4,7 +4,6 @@ import { usePanGesture, GestureDetector } from 'react-native-gesture-handler';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ComponentRef, RefObject } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -20,16 +19,21 @@ import Animated, {
   SlideInDown,
   useAnimatedStyle,
   useSharedValue,
+  useReducedMotion,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 
 import { RichMessageContent } from '@/components/RichMessageContent';
+import { MediaPreviewModal } from '@/components/MediaPreviewModal';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { sendCueRequest, type CueHistoryItem, type CueResponse } from '@/services/aiService';
+import type { ChatHandoff } from '@/state/ChatHandoffContext';
 import { cueTools, type CueToolId } from '@/tools';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { MOTION } from '@/theme/motion';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
@@ -37,6 +41,7 @@ type UtiEdgeCoPilotProps = {
   captureTarget: RefObject<ComponentRef<typeof View> | null>;
   screenHeight: number;
   screenText: string;
+  onExpand: (handoff: ChatHandoff) => void;
 };
 
 type OverlayStage = 'resting' | 'open' | 'hidden' | 'sheet';
@@ -106,11 +111,14 @@ export function UtiEdgeCoPilot({
   captureTarget,
   screenHeight,
   screenText,
+  onExpand,
 }: UtiEdgeCoPilotProps) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const [stage, setStage] = useState<OverlayStage>('resting');
   const [activeToolId, setActiveToolId] = useState<CueToolId | null>(null);
   const [screenshot, setScreenshot] = useState<string | null>(null);
+  const [previewVisible, setPreviewVisible] = useState(false);
   const [response, setResponse] = useState('');
   const [responseRevision, setResponseRevision] = useState(0);
   const [revealedBlocks, setRevealedBlocks] = useState(0);
@@ -168,7 +176,7 @@ export function UtiEdgeCoPilot({
       'worklet';
       positionY.value = withSpring(
         Math.max(minimumHandleY, Math.min(maximumHandleY, positionY.value)),
-        { damping: 20, stiffness: 260 },
+        MOTION.standardSpring,
       );
     },
   });
@@ -183,6 +191,17 @@ export function UtiEdgeCoPilot({
     transform: [{ translateY: positionY.value - (ARC_HEIGHT / 2 - 27) }],
   }));
   const responseBlocks = response.split(/\n{2,}/).filter(Boolean);
+  const expandToFullApp = () => {
+    if (busy) return;
+    setStage('resting');
+    onExpand({
+      history,
+      draft: followUp,
+      screenUri: screenshot,
+      conversationId,
+      activeToolId,
+    });
+  };
 
   useEffect(() => {
     const blockCount = response.split(/\n{2,}/).filter(Boolean).length;
@@ -379,8 +398,8 @@ export function UtiEdgeCoPilot({
               return (
                 <Animated.View
                   key={tool.id}
-                  entering={FadeInDown.delay(index * 28).springify()}
-                  exiting={FadeOut.duration(100)}
+                  entering={reduceMotion ? undefined : FadeInDown.delay(index * 28).springify()}
+                  exiting={reduceMotion ? undefined : FadeOut.duration(100)}
                   style={[
                     styles.toolNodeWrap,
                     {
@@ -416,7 +435,9 @@ export function UtiEdgeCoPilot({
 
       {stage === 'sheet' ? (
         <>
-          <Animated.View entering={FadeIn.duration(150)} style={styles.sheetBackdrop}>
+          <Animated.View
+            entering={reduceMotion ? undefined : FadeIn.duration(150)}
+            style={styles.sheetBackdrop}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Close Utipal response"
@@ -425,7 +446,7 @@ export function UtiEdgeCoPilot({
             />
           </Animated.View>
           <Animated.View
-            entering={SlideInDown.duration(260)}
+            entering={reduceMotion ? undefined : SlideInDown.duration(260)}
             style={[
               styles.resultSheet,
               { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
@@ -436,15 +457,38 @@ export function UtiEdgeCoPilot({
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitleGroup}>
                 {screenshot ? (
-                  <Image source={{ uri: screenshot }} style={styles.screenshotThumb} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Preview screen capture"
+                    onPress={() => setPreviewVisible(true)}>
+                    <Image source={{ uri: screenshot }} style={styles.screenshotThumb} />
+                  </Pressable>
                 ) : null}
                 <View style={styles.sheetTitleCopy}>
-                  <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>Utipal</Text>
+                  <View style={styles.sheetBrand}>
+                    <UtipalLogoMark size={17} color={theme.textPrimary} />
+                    <Text style={[styles.sheetTitle, { color: theme.textPrimary }]}>Utipal</Text>
+                  </View>
                   <Text numberOfLines={1} style={[styles.sheetSubtitle, { color: theme.textSecondary }]}>
                     {cueTools.find((tool) => tool.id === activeToolId)?.title ?? 'Screen co-pilot'}
                   </Text>
                 </View>
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Expand to Full App"
+                disabled={busy}
+                onPress={expandToFullApp}
+                style={[
+                  styles.expandButton,
+                  { backgroundColor: theme.surface, borderColor: theme.borderSubtle },
+                  busy ? styles.disabled : null,
+                ]}>
+                <Ionicons name="expand-outline" size={15} color={theme.textPrimary} />
+                <Text style={[styles.expandButtonText, { color: theme.textPrimary }]}>
+                  Full App
+                </Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close Utipal response"
@@ -456,7 +500,7 @@ export function UtiEdgeCoPilot({
 
             {busy ? (
               <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={theme.accentPrimary} />
+                <UtipalLogoMark animated state="capturing" size={28} />
                 <Text style={[styles.statusText, { color: theme.textSecondary }]}>
                   Utipal is reading your screen…
                 </Text>
@@ -464,7 +508,7 @@ export function UtiEdgeCoPilot({
             ) : null}
             {!busy && response && revealedBlocks < responseBlocks.length ? (
               <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" color={theme.accentPrimary} />
+                <UtipalLogoMark animated state="thinking" size={28} />
                 <Text style={[styles.statusText, { color: theme.textSecondary }]}>
                   Utipal is composing…
                 </Text>
@@ -479,6 +523,7 @@ export function UtiEdgeCoPilot({
               style={styles.responseScroll}
               contentContainerStyle={styles.responseContent}
               keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}>
               {revealedBlocks > 0 ? (
                 <RichMessageContent
@@ -495,6 +540,8 @@ export function UtiEdgeCoPilot({
               <ScrollView
                 horizontal
                 contentContainerStyle={styles.suggestions}
+                keyboardShouldPersistTaps="handled"
+                scrollEventThrottle={16}
                 showsHorizontalScrollIndicator={false}>
                 {replySuggestions.map((suggestion) => (
                   <Pressable
@@ -542,6 +589,26 @@ export function UtiEdgeCoPilot({
           </Animated.View>
         </>
       ) : null}
+      <MediaPreviewModal
+        visible={previewVisible}
+        imageUri={screenshot ?? undefined}
+        imageBase64={screenshot ?? undefined}
+        source="screen-capture"
+        onClose={() => setPreviewVisible(false)}
+        onUseWithTool={(toolId) => {
+          const tool = cueTools.find((item) => item.id === toolId);
+          if (!tool || !screenshot) return;
+          setPreviewVisible(false);
+          setStage('resting');
+          onExpand({
+            history,
+            draft: tool.prompt,
+            screenUri: screenshot,
+            conversationId,
+            activeToolId: toolId,
+          });
+        }}
+      />
     </View>
   );
 }
@@ -684,6 +751,7 @@ const styles = StyleSheet.create({
   },
   sheetTitleCopy: { flex: 1 },
   sheetTitle: { fontFamily: typography.displayMedium, fontSize: 14 },
+  sheetBrand: { flexDirection: 'row', alignItems: 'center', gap: tokens.spacing.xs },
   sheetSubtitle: { fontFamily: typography.body, fontSize: 10, marginTop: 2 },
   sheetClose: {
     width: 32,
@@ -692,6 +760,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: tokens.radius.pill,
   },
+  expandButton: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: tokens.spacing.xs,
+    paddingHorizontal: tokens.spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: tokens.radius.pill,
+  },
+  expandButtonText: { fontFamily: typography.bodyMedium, fontSize: 10 },
   loadingRow: {
     minHeight: 27,
     flexDirection: 'row',

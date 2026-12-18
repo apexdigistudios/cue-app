@@ -52,8 +52,9 @@ for generic navigation, decoration, or inactive controls.
 
 ## Component rules
 
-- Utipal Orb is a pure 3D frosted-glass sapphire sphere with a full 360-degree
-  horizontal spin and blink loop. It has no outer rings or halos.
+- Use the open-ended, interlocking hexagonal ribbons in `UtipalLogoMark` for
+  Utipal brand slots and animated assistant states. Keep the center aperture
+  open; do not add a star, face, or eye details.
 - Keep the app mobile-first: full-bleed on phones and centered at `maxWidth: 430`
   on wider web viewports. No horizontal overflow or clipped content.
 - Use `useWindowDimensions()` for width-dependent layouts; constrain text and

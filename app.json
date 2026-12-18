@@ -45,6 +45,15 @@
           "cameraPermission": "Allow Utipal to take a photo for screen Q&A.",
           "microphonePermission": false
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "Allow Utipal to save images to your photo library.",
+          "granularPermissions": ["photo"]
+        }
       ]
     ],
     "experiments": {

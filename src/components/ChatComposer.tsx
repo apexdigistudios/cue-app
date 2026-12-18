@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import {
   Image,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +24,7 @@ import { PressableCard } from '@/components/PressableCard';
 import { ToolsPopoverMenu, type ComposerToolId } from '@/components/ToolsPopoverMenu';
 import type { CueToolMode } from '@/services/aiService';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { SCROLL_CONFIG } from '@/theme/motion';
 import { tokens } from '@/theme/tokens';
 
 type SpringButtonProps = {
@@ -57,6 +59,9 @@ function SpringButton({
 type ChatComposerProps = {
   value: string;
   selectedImageUri?: string;
+  onPreviewImage?: () => void;
+  maxInputHeight?: number;
+  inputScrollThresholdPx?: number;
   activeMode?: CueToolMode | null;
   loading: boolean;
   onChangeText: (value: string) => void;
@@ -99,6 +104,9 @@ const modeLabels: Record<
 export function ChatComposer({
   value,
   selectedImageUri,
+  onPreviewImage,
+  maxInputHeight,
+  inputScrollThresholdPx,
   activeMode,
   loading,
   onChangeText,
@@ -116,13 +124,18 @@ export function ChatComposer({
   const [inputScrollable, setInputScrollable] = useState(false);
   const [toolsVisible, setToolsVisible] = useState(false);
   const slashCommands = value.startsWith('/');
-  const inputMaxHeight = slashCommands
+  const contentMaxHeight = slashCommands
     ? selectedImageUri
       ? 60
       : 80
     : selectedImageUri
       ? 96
-      : 144;
+      : SCROLL_CONFIG.composerMaxHeight;
+  const inputMaxHeight = Math.min(maxInputHeight ?? contentMaxHeight, contentMaxHeight);
+  const scrollThresholdPx = Math.min(
+    inputScrollThresholdPx ?? inputMaxHeight,
+    inputMaxHeight,
+  );
   const hasDraft = value.trim().length > 0 || Boolean(selectedImageUri);
 
   return (
@@ -146,7 +159,13 @@ export function ChatComposer({
         ]}>
         {selectedImageUri ? (
           <View style={styles.attachmentPreview}>
-            <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
+            <Pressable
+              accessibilityRole={onPreviewImage ? 'button' : undefined}
+              accessibilityLabel={onPreviewImage ? 'Preview attached image' : undefined}
+              disabled={!onPreviewImage}
+              onPress={onPreviewImage}>
+              <Image source={{ uri: selectedImageUri }} style={styles.previewImage} />
+            </Pressable>
             <SpringButton
               accessibilityLabel="Remove attached image"
               onPress={onRemoveImage}
@@ -174,7 +193,7 @@ export function ChatComposer({
               const contentHeight = event.nativeEvent.contentSize?.height;
               if (typeof contentHeight === 'number') {
                 setInputHeight(Math.max(24, Math.min(inputMaxHeight, contentHeight)));
-                setInputScrollable(contentHeight > inputMaxHeight);
+                setInputScrollable(contentHeight > scrollThresholdPx);
               }
             }}
             onChangeText={(text) => {
@@ -201,6 +220,7 @@ export function ChatComposer({
           <ScrollView
             horizontal
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.commandStrip}>
             {quickCommands.map((command) => (

@@ -20,8 +20,8 @@ import { captureScreen } from 'react-native-view-shot';
 
 import { ChatMessageRow, type ChatMessage } from '@/components/ChatMessageRow';
 import { ChatComposer } from '@/components/ChatComposer';
-import { CueOrb } from '@/components/CueOrb';
 import { CueSideDrawer } from '@/components/CueSideDrawer';
+import { MediaPreviewModal, type MediaPreviewSource } from '@/components/MediaPreviewModal';
 import {
   PlusAttachmentSheet,
   type AttachmentAction,
@@ -30,6 +30,7 @@ import {
 import { PressableCard } from '@/components/PressableCard';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { ThinkingStatus } from '@/components/ThinkingStatus';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import {
   sendCueRequest,
   type CueClientToolCall,
@@ -45,7 +46,9 @@ import {
   type StoredChatMessage,
 } from '@/services/chatHistory';
 import { getCueErrorMessage } from '@/services/serviceErrors';
+import { useChatHandoff } from '@/state/ChatHandoffContext';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { SCROLL_CONFIG } from '@/theme/motion';
 import { cueTools, type CueToolId } from '@/tools';
 import { tokens } from '@/theme/tokens';
 
@@ -112,9 +115,11 @@ function createHistory(messages: ChatMessage[]): CueHistoryItem[] {
 
 export default function HomeScreen() {
   const { theme } = useCueTheme();
+  const { subscribeToHandoff } = useChatHandoff();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const nearBottomRef = useRef(true);
   const requestSequence = useRef(0);
   const [prompt, setPrompt] = useState('');
   const [notice, setNotice] = useState('');
@@ -126,6 +131,13 @@ export default function HomeScreen() {
   const captureInProgress = useRef(false);
   const [attachmentSheetVisible, setAttachmentSheetVisible] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{
+    uri: string;
+    base64?: string;
+    width?: number;
+    height?: number;
+    source: MediaPreviewSource;
+  }>();
   const [activeMode, setActiveMode] = useState<CueToolMode | null>(null);
   const hasConversation = messages.length > 0;
   const hasPrompt = prompt.trim().length > 0;
@@ -144,10 +156,65 @@ export default function HomeScreen() {
   const isCompact = width < 380;
 
   useEffect(() => {
+    const unsubscribe = subscribeToHandoff((handoff) => {
+      const firstUserIndex = handoff.history.findIndex((item) => item.role === 'user');
+      const userMode =
+        handoff.activeToolId === 'reply-helper'
+          ? 'chat_rizz'
+          : handoff.activeToolId === 'summarize'
+            ? 'summarize'
+            : 'screen_qa';
+      const nextMessages: ChatMessage[] = handoff.history.map((item, index) => {
+        const screenUri =
+          index === firstUserIndex ? handoff.screenUri ?? undefined : undefined;
+        const imageBase64 = item.imageBase64 ?? screenUri;
+        return {
+          id: createMessageId(),
+          role: item.role,
+          content: item.content,
+          ...(item.hasImage || imageBase64 ? { hasImage: true } : {}),
+          ...(imageBase64 ? { imageBase64 } : {}),
+          ...(screenUri ? { imageSource: 'screen-capture' as const } : {}),
+          ...(screenUri
+            ? { imageUri: screenUri }
+            : imageBase64?.startsWith('data:image/')
+              ? { imageUri: imageBase64 }
+              : {}),
+          ...(item.role === 'user' && index === firstUserIndex ? { mode: userMode } : {}),
+          createdAt: new Date(),
+        };
+      });
+      const hasScreenMessage = nextMessages.some(
+        (message) => message.imageUri === handoff.screenUri,
+      );
+
+      nearBottomRef.current = true;
+      setMessages(nextMessages);
+      setPrompt(handoff.draft);
+      setSelectedImage(
+        handoff.screenUri && !hasScreenMessage
+          ? {
+              uri: handoff.screenUri,
+              base64: handoff.screenUri,
+              width: Math.min(width, 430),
+              height: Math.max(1, Math.round(width * 1.8)),
+              source: 'screen-capture',
+            }
+          : undefined,
+      );
+      setConversationId(handoff.conversationId);
+      setActiveMode(null);
+      setNotice('');
+    });
+    return unsubscribe;
+  }, [subscribeToHandoff, width]);
+
+  useEffect(() => {
     if (!isConversationActive && !loading) return;
+    if (!nearBottomRef.current) return;
     const frame = requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     return () => cancelAnimationFrame(frame);
-  }, [isConversationActive, loading, messages]);
+  }, [isConversationActive, loading, messages.length]);
 
   const selectAttachmentAction = (action: AttachmentAction) => {
     if (action === 'deep-thinking') {
@@ -208,6 +275,7 @@ export default function HomeScreen() {
           mode: requestMode,
           ...(imageUri ? { imageUri } : {}),
           ...(imageBase64 ? { imageBase64, hasImage: true } : {}),
+          ...(imageUri ? { imageSource: image?.source ?? override.editedMessage.imageSource } : {}),
           createdAt: new Date(),
         }
       : {
@@ -217,6 +285,12 @@ export default function HomeScreen() {
           mode: requestMode,
           ...(imageUri ? { imageUri } : {}),
           ...(imageBase64 ? { imageBase64, hasImage: true } : {}),
+          ...(imageUri
+            ? {
+                imageSource:
+                  image?.source ?? (imageUri.startsWith('data:image/') ? 'screen-capture' : 'upload'),
+              }
+            : {}),
           createdAt: new Date(),
         };
     const requestId = ++requestSequence.current;
@@ -298,6 +372,7 @@ export default function HomeScreen() {
         base64: dataUri,
         width: Math.min(width, 430),
         height: Math.max(1, Math.round(width * 1.8)),
+        source: 'screen-capture',
       };
     } catch {
       setNotice('Utipal could not capture this app screen. Choose a screenshot or image instead.');
@@ -323,7 +398,11 @@ export default function HomeScreen() {
     }
   };
 
-  const runTool = async (toolId: CueToolId, extraPrompt?: string) => {
+  const runTool = async (
+    toolId: CueToolId,
+    extraPrompt?: string,
+    imageOverride?: CueImageAttachment,
+  ) => {
     if (loading || captureInProgress.current) return;
     const tool = cueTools.find((item) => item.id === toolId);
     if (!tool) {
@@ -334,7 +413,7 @@ export default function HomeScreen() {
     captureInProgress.current = true;
     setCapturing(true);
     setNotice(
-      selectedImage
+      imageOverride ?? selectedImage
         ? `Using the image you attached for ${tool.title}…`
         : `Capturing the visible Utipal screen for ${tool.title}…`,
     );
@@ -345,7 +424,7 @@ export default function HomeScreen() {
     );
     try {
       await new Promise((resolve) => setTimeout(resolve, 120));
-      const image = selectedImage ?? await captureVisibleScreen();
+      const image = imageOverride ?? selectedImage ?? await captureVisibleScreen();
       if (requestSequence.current !== captureRequestId) return;
       setSelectedImage(image);
       setNotice(`Snapshot added to chat. Utipal is running ${tool.title}…`);
@@ -379,6 +458,7 @@ export default function HomeScreen() {
   const openConversation = async (id: string) => {
     const conversation = await loadCueConversation(id);
     requestSequence.current += 1;
+    nearBottomRef.current = true;
     captureInProgress.current = false;
     setCapturing(false);
     captureInProgress.current = false;
@@ -395,7 +475,7 @@ export default function HomeScreen() {
     setActiveMode(null);
     setLoading(false);
     setNotice('');
-    scrollRef.current?.scrollToEnd({ animated: false });
+    requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: false }));
   };
 
   const copyAnswer = async (answer: string) => {
@@ -435,6 +515,7 @@ export default function HomeScreen() {
 
   const startNewChat = () => {
     requestSequence.current += 1;
+    nearBottomRef.current = true;
     setMessages([]);
     setPrompt('');
     setSelectedImage(undefined);
@@ -466,15 +547,18 @@ export default function HomeScreen() {
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.topBar}>
-          <PressableCard
-            accessibilityRole="button"
-            accessibilityLabel="Open Utipal navigation"
-            onPress={() => setDrawerVisible(true)}
-            style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
-            <View style={styles.topIconInner}>
-              <Ionicons name="menu-outline" size={21} color={theme.textPrimary} />
-            </View>
-          </PressableCard>
+          <View style={styles.topBarLeading}>
+            <PressableCard
+              accessibilityRole="button"
+              accessibilityLabel="Open Utipal navigation"
+              onPress={() => setDrawerVisible(true)}
+              style={[styles.topIcon, { backgroundColor: theme.surfacePill, borderColor: theme.borderSubtle }]}>
+              <View style={styles.topIconInner}>
+                <Ionicons name="menu-outline" size={21} color={theme.textPrimary} />
+              </View>
+            </PressableCard>
+            <UtipalLogoMark size={24} color={theme.textPrimary} />
+          </View>
           <PressableCard
             accessibilityRole="button"
             accessibilityLabel="Open iPhone Playground"
@@ -506,8 +590,17 @@ export default function HomeScreen() {
               showHero ? styles.emptyChatContent : styles.activeChatContent,
             ]}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            onScroll={(event) => {
+              const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+              nearBottomRef.current =
+                contentSize.height - (contentOffset.y + layoutMeasurement.height) <=
+                SCROLL_CONFIG.autoScrollBottomThreshold;
+            }}
             onContentSizeChange={() => {
-              if (isConversationActive || loading) scrollRef.current?.scrollToEnd({ animated: true });
+              if ((isConversationActive || loading) && nearBottomRef.current) {
+                scrollRef.current?.scrollToEnd({ animated: true });
+              }
             }}
             showsVerticalScrollIndicator={false}>
             {showHero ? (
@@ -515,9 +608,10 @@ export default function HomeScreen() {
                 entering={FadeIn.duration(240)}
                 exiting={FadeOut.duration(180)}
                 style={styles.hero}>
-                <View style={styles.orbStage}>
-                  <CueOrb
-                    mood="idle"
+                <View style={styles.mascotStage}>
+                  <UtipalLogoMark
+                    animated
+                    state="idle"
                     size={isCompact ? 88 : 94}
                     accessibilityLabel="Utipal, your all-in-one AI assistant"
                   />
@@ -576,6 +670,9 @@ export default function HomeScreen() {
                     message={message}
                     disabled={loading || capturing}
                     onCopy={copyAnswer}
+                    onPreviewImage={(uri, base64, source) =>
+                      setPreviewImage({ uri, base64, source })
+                    }
                     onResendEdit={message.role === 'user' ? resendEditedMessage : undefined}
                   />
                 ))}
@@ -594,6 +691,16 @@ export default function HomeScreen() {
             <ChatComposer
               value={prompt}
               selectedImageUri={selectedImage?.uri}
+              onPreviewImage={() => {
+                if (selectedImage) {
+                  setPreviewImage({
+                    ...selectedImage,
+                    source: selectedImage.source ?? 'upload',
+                  });
+                }
+              }}
+              maxInputHeight={SCROLL_CONFIG.composerMaxHeight}
+              inputScrollThresholdPx={SCROLL_CONFIG.composerMaxHeight}
               loading={loading || capturing}
               onStop={stopCurrentRequest}
               activeMode={activeMode}
@@ -619,6 +726,14 @@ export default function HomeScreen() {
       <PlusAttachmentSheet
         visible={attachmentSheetVisible}
         selectedImageUri={selectedImage?.uri}
+        onPreviewSelectedImage={() => {
+          if (selectedImage) {
+            setPreviewImage({
+              ...selectedImage,
+              source: selectedImage.source ?? 'upload',
+            });
+          }
+        }}
         onClose={() => setAttachmentSheetVisible(false)}
         onSelectImage={(image) => {
           setSelectedImage(image);
@@ -635,6 +750,27 @@ export default function HomeScreen() {
         onNewChat={startNewChat}
         onSelectConversation={openConversation}
         onSelectTool={(tool) => void runTool(tool)}
+      />
+      <MediaPreviewModal
+        visible={Boolean(previewImage)}
+        imageUri={previewImage?.uri}
+        imageBase64={previewImage?.base64}
+        imageWidth={previewImage?.width}
+        imageHeight={previewImage?.height}
+        source={previewImage?.source}
+        onClose={() => setPreviewImage(undefined)}
+        onUseWithTool={(tool, imageBase64) => {
+          if (!previewImage) return;
+          const image: CueImageAttachment = {
+            uri: previewImage.uri,
+            base64: imageBase64,
+            width: previewImage.width ?? Math.min(width, 430),
+            height: previewImage.height ?? Math.max(1, Math.round(width * 1.8)),
+            source: previewImage.source,
+          };
+          setPreviewImage(undefined);
+          void runTool(tool, undefined, image);
+        }}
       />
     </View>
   );
@@ -656,6 +792,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  topBarLeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.md,
   },
   topIcon: {
     width: 42,
@@ -693,7 +834,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  orbStage: {
+  mascotStage: {
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,

@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, useReducedMotion } from 'react-native-reanimated';
 
-import { CueOrb } from '@/components/CueOrb';
+import type { MediaPreviewSource } from '@/components/MediaPreviewModal';
 import { RichMessageContent } from '@/components/RichMessageContent';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { MOTION } from '@/theme/motion';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
 
@@ -15,6 +17,7 @@ export type ChatMessage = {
   content: string;
   imageUri?: string;
   imageBase64?: string;
+  imageSource?: MediaPreviewSource;
   hasImage?: boolean;
   mode?: 'chat_rizz' | 'screen_qa' | 'summarize' | 'assistant';
   thinkingDurationSeconds?: number;
@@ -25,6 +28,7 @@ type ChatMessageRowProps = {
   message: ChatMessage;
   disabled?: boolean;
   onCopy?: (content: string) => Promise<boolean>;
+  onPreviewImage?: (uri: string, base64: string | undefined, source: MediaPreviewSource) => void;
   onResendEdit?: (message: ChatMessage, content: string) => Promise<void>;
 };
 
@@ -32,9 +36,11 @@ export function ChatMessageRow({
   message,
   disabled = false,
   onCopy,
+  onPreviewImage,
   onResendEdit,
 }: ChatMessageRowProps) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(message.content);
@@ -65,7 +71,13 @@ export function ChatMessageRow({
   if (message.role === 'user') {
     return (
       <Animated.View
-        entering={FadeInUp.springify().damping(20).stiffness(260)}
+        entering={
+          reduceMotion
+            ? undefined
+            : FadeInUp.springify()
+                .damping(MOTION.standardSpring.damping)
+                .stiffness(MOTION.standardSpring.stiffness)
+        }
         style={styles.userRow}>
         <View style={styles.userMessageGroup}>
           <View
@@ -77,11 +89,23 @@ export function ChatMessageRow({
               },
             ]}>
             {message.imageUri ? (
-              <Image
-                source={{ uri: message.imageUri }}
-                accessibilityLabel="Attached image"
-                style={styles.attachedImage}
-              />
+              <Pressable
+                accessibilityRole={onPreviewImage ? 'button' : undefined}
+                accessibilityLabel={onPreviewImage ? 'Preview attached image' : undefined}
+                disabled={!onPreviewImage}
+                onPress={() =>
+                  onPreviewImage?.(
+                    message.imageUri!,
+                    message.imageBase64,
+                    message.imageSource ?? 'upload',
+                  )
+                }>
+                <Image
+                  source={{ uri: message.imageUri }}
+                  accessibilityLabel="Attached image"
+                  style={styles.attachedImage}
+                />
+              </Pressable>
             ) : null}
             {editing ? (
               <View style={styles.editContainer}>
@@ -170,10 +194,16 @@ export function ChatMessageRow({
 
   return (
     <Animated.View
-      entering={FadeInUp.springify().damping(20).stiffness(260)}
+      entering={
+        reduceMotion
+          ? undefined
+          : FadeInUp.springify()
+              .damping(MOTION.standardSpring.damping)
+              .stiffness(MOTION.standardSpring.stiffness)
+      }
       style={styles.assistantRow}>
-      <View pointerEvents="none" style={styles.orb}>
-        <CueOrb mood="idle" size={27} accessibilityLabel="Utipal" />
+      <View pointerEvents="none" style={styles.mascot}>
+        <UtipalLogoMark animated state="done" size={27} accessibilityLabel="Utipal response" />
       </View>
       <View style={styles.assistantContent}>
         {message.thinkingDurationSeconds !== undefined ? (
@@ -302,7 +332,7 @@ const styles = StyleSheet.create({
     gap: 9,
     marginVertical: 9,
   },
-  orb: {
+  mascot: {
     width: 28,
     height: 30,
     alignItems: 'center',

@@ -21,9 +21,11 @@ import Animated, {
   FadeOutUp,
   LinearTransition,
   SlideInLeft,
+  useReducedMotion,
 } from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { env } from '@/config/env';
 import { getAuthSession, signInWithGoogle, signOut, watchAuthSession } from '@/services/authService';
 import {
@@ -85,6 +87,7 @@ export function CueSideDrawer({
   onSelectTool,
 }: CueSideDrawerProps) {
   const { theme, themeId, selectTheme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [session, setSession] = useState<Session | null>(null);
@@ -196,7 +199,9 @@ export function CueSideDrawer({
       statusBarTranslucent
       onRequestClose={onClose}>
       <View style={styles.modalRoot}>
-        <Animated.View entering={FadeIn.duration(150)} style={styles.backdrop}>
+        <Animated.View
+          entering={reduceMotion ? undefined : FadeIn.duration(150)}
+          style={styles.backdrop}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close navigation drawer"
@@ -207,10 +212,14 @@ export function CueSideDrawer({
         <View style={styles.shell}>
           <Animated.View
             accessibilityViewIsModal
-            entering={SlideInLeft
-              .springify()
-              .damping(tokens.springs.standard.damping)
-              .stiffness(tokens.springs.standard.stiffness)}
+            entering={
+              reduceMotion
+                ? undefined
+                : SlideInLeft
+                    .springify()
+                    .damping(tokens.springs.standard.damping)
+                    .stiffness(tokens.springs.standard.stiffness)
+            }
             style={[
               styles.panel,
               {
@@ -222,7 +231,10 @@ export function CueSideDrawer({
               },
             ]}>
             <View style={styles.header}>
-              <Text style={[styles.brand, { color: theme.textPrimary }]}>Utipal</Text>
+              <View style={styles.brandGroup}>
+                <UtipalLogoMark size={24} color={theme.textPrimary} />
+                <Text style={[styles.brand, { color: theme.textPrimary }]}>Utipal</Text>
+              </View>
               <PressableCard
                 accessibilityRole="button"
                 accessibilityLabel="Close navigation drawer"
@@ -238,6 +250,7 @@ export function CueSideDrawer({
               style={styles.scroll}
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}>
               <PressableCard
                 accessibilityRole="button"
@@ -286,8 +299,10 @@ export function CueSideDrawer({
                     layout={LinearTransition.springify()
                       .damping(tokens.springs.standard.damping)
                       .stiffness(tokens.springs.standard.stiffness)}
-                    entering={index >= 3 ? FadeInDown.duration(180) : undefined}
-                    exiting={FadeOutUp.duration(130)}>
+                    entering={
+                      !reduceMotion && index >= 3 ? FadeInDown.duration(180) : undefined
+                    }
+                    exiting={reduceMotion ? undefined : FadeOutUp.duration(130)}>
                     <View style={[styles.historyRow, { borderColor: theme.borderSubtle }]}>
                     <Pressable
                       accessibilityRole="button"
@@ -360,8 +375,8 @@ export function CueSideDrawer({
                   </Text>
                   <Animated.View
                     key={recentChatsExpanded ? 'recent-up' : 'recent-down'}
-                    entering={FadeIn.duration(140)}
-                    exiting={FadeOut.duration(100)}>
+                    entering={reduceMotion ? undefined : FadeIn.duration(140)}
+                    exiting={reduceMotion ? undefined : FadeOut.duration(100)}>
                     <Ionicons
                       name={recentChatsExpanded ? 'chevron-up' : 'chevron-down'}
                       size={15}
@@ -381,8 +396,10 @@ export function CueSideDrawer({
                     layout={LinearTransition.springify()
                       .damping(tokens.springs.standard.damping)
                       .stiffness(tokens.springs.standard.stiffness)}
-                    entering={index >= 4 ? FadeInDown.duration(180) : undefined}
-                    exiting={FadeOutUp.duration(130)}>
+                    entering={
+                      !reduceMotion && index >= 4 ? FadeInDown.duration(180) : undefined
+                    }
+                    exiting={reduceMotion ? undefined : FadeOutUp.duration(130)}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={tool.title}
@@ -422,8 +439,8 @@ export function CueSideDrawer({
                   </Text>
                   <Animated.View
                     key={cueToolsExpanded ? 'tools-up' : 'tools-down'}
-                    entering={FadeIn.duration(140)}
-                    exiting={FadeOut.duration(100)}>
+                    entering={reduceMotion ? undefined : FadeIn.duration(140)}
+                    exiting={reduceMotion ? undefined : FadeOut.duration(100)}>
                     <Ionicons
                       name={cueToolsExpanded ? 'chevron-up' : 'chevron-down'}
                       size={15}
@@ -561,6 +578,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: tokens.spacing.md,
+  },
+  brandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.sm,
   },
   brand: {
     fontFamily: tokens.typography.fontFamily.displayMedium,

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
 import { cueTools, type CueToolId } from '@/tools';
@@ -16,14 +16,19 @@ type ToolsPopoverMenuProps = {
 
 export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
 
   return (
     <Animated.View
       accessibilityViewIsModal
-      entering={FadeInUp
-        .springify()
-        .damping(tokens.springs.standard.damping)
-        .stiffness(tokens.springs.standard.stiffness)}
+      entering={
+        reduceMotion
+          ? undefined
+          : FadeInUp
+              .springify()
+              .damping(tokens.springs.standard.damping)
+              .stiffness(tokens.springs.standard.stiffness)
+      }
       style={[
         styles.menu,
         { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
@@ -43,6 +48,8 @@ export function ToolsPopoverMenu({ onClose, onSelect }: ToolsPopoverMenuProps) {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
         {cueTools.map((tool) => (
           <PressableCard

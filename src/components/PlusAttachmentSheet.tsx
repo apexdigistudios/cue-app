@@ -14,9 +14,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
 
 import { PressableCard } from '@/components/PressableCard';
+import type { MediaPreviewSource } from '@/components/MediaPreviewModal';
 import { cueTools, type CueToolId } from '@/tools';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
@@ -26,6 +27,7 @@ export type CueImageAttachment = {
   base64: string;
   width: number;
   height: number;
+  source?: MediaPreviewSource;
 };
 
 export type AttachmentAction =
@@ -37,6 +39,7 @@ export type AttachmentAction =
 type PlusAttachmentSheetProps = {
   visible: boolean;
   selectedImageUri?: string;
+  onPreviewSelectedImage?: () => void;
   onClose: () => void;
   onSelectImage: (image: CueImageAttachment) => void;
   onAction: (action: AttachmentAction) => void;
@@ -84,18 +87,24 @@ const mediaTiles = [
 export function PlusAttachmentSheet({
   visible,
   selectedImageUri,
+  onPreviewSelectedImage,
   onClose,
   onSelectImage,
   onAction,
 }: PlusAttachmentSheetProps) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const tileSize = Math.min(80, Math.max(62, (Math.min(width, 430) - 74) / 4));
 
-  const handleAsset = (asset: ImagePicker.ImagePickerAsset, tileIndex: number) => {
+  const handleAsset = (
+    asset: ImagePicker.ImagePickerAsset,
+    tileIndex: number,
+    source: MediaPreviewSource = 'upload',
+  ) => {
     if (!asset.base64) {
       setError('Utipal could not read this image. Try choosing it again.');
       return;
@@ -108,6 +117,7 @@ export function PlusAttachmentSheet({
       base64: asset.base64,
       width: asset.width,
       height: asset.height,
+      source,
     });
   };
 
@@ -147,7 +157,7 @@ export function PlusAttachmentSheet({
       if (result.canceled) return;
       const asset = result.assets[0];
       if (!asset) throw new Error('No image was returned by the camera.');
-      handleAsset(asset, 0);
+      handleAsset(asset, 0, 'screenshot');
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : 'Could not open the camera.');
     }
@@ -172,6 +182,7 @@ export function PlusAttachmentSheet({
         base64: uri,
         width: Math.min(width, 430),
         height: Math.max(1, Math.round(width * 1.8)),
+        source: 'screen-capture',
       });
     } catch (cause: unknown) {
       setError(
@@ -197,7 +208,7 @@ export function PlusAttachmentSheet({
       <View style={styles.overlay}>
         {visible ? (
           <Animated.View
-            entering={FadeIn.duration(180)}
+            entering={reduceMotion ? undefined : FadeIn.duration(180)}
             style={styles.backdrop}>
             <Pressable
               accessibilityRole="button"
@@ -210,10 +221,14 @@ export function PlusAttachmentSheet({
         {visible ? (
           <Animated.View
             accessibilityViewIsModal
-            entering={SlideInDown
-              .springify()
-              .damping(tokens.springs.standard.damping)
-              .stiffness(tokens.springs.standard.stiffness)}
+            entering={
+              reduceMotion
+                ? undefined
+                : SlideInDown
+                    .springify()
+                    .damping(tokens.springs.standard.damping)
+                    .stiffness(tokens.springs.standard.stiffness)
+            }
             style={[
               styles.sheet,
               {
@@ -238,6 +253,7 @@ export function PlusAttachmentSheet({
             style={styles.scroll}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}>
             <View style={styles.mediaRow}>
               {mediaTiles.map((tile, index) => {
@@ -270,11 +286,20 @@ export function PlusAttachmentSheet({
                         },
                       ]}>
                       {selected && selectedImageUri ? (
-                        <Image
-                          source={{ uri: selectedImageUri }}
-                          style={styles.selectedPhoto}
-                          accessibilityLabel="Selected image"
-                        />
+                        <Pressable
+                          accessibilityRole={onPreviewSelectedImage ? 'button' : undefined}
+                          accessibilityLabel={
+                            onPreviewSelectedImage ? 'Preview selected image' : undefined
+                          }
+                          disabled={!onPreviewSelectedImage}
+                          onPress={onPreviewSelectedImage}
+                          style={StyleSheet.absoluteFill}>
+                          <Image
+                            source={{ uri: selectedImageUri }}
+                            style={styles.selectedPhoto}
+                            accessibilityLabel="Selected image"
+                          />
+                        </Pressable>
                       ) : (
                         <Text style={styles.mediaEmoji}>{tile.emoji}</Text>
                       )}

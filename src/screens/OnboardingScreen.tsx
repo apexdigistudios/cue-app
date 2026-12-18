@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  ImageBackground,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,11 +13,11 @@ import {
   TextInput,
   View,
   useWindowDimensions,
+  type ImageSourcePropType,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CueOrb, type CueOrbMood } from '@/components/CueOrb';
 import { env } from '@/config/env';
 import {
   getAuthSession,
@@ -27,6 +28,7 @@ import {
 } from '@/services/authService';
 import { getCueErrorMessage } from '@/services/serviceErrors';
 import { ThemePicker } from '@/components/ThemePicker';
+import { UtipalLogoMark, type UtipalMarkState } from '@/components/UtipalLogoMark';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 import { typography } from '@/theme/typography';
@@ -41,29 +43,29 @@ const examples: {
   title: string;
   detail: string;
   sample: string;
-  mood: CueOrbMood;
+  state: UtipalMarkState;
 }[] = [
   {
     title: 'Chat & Rizz',
     detail: 'Find the right words and the right tone.',
     sample: '“Try: okay, now you have my attention 👀”',
-    mood: 'rizz',
+    state: 'speaking',
   },
   {
     title: 'Videos & Scenes',
     detail: 'Ask about the frame, image, or moment.',
     sample: '“The soft light makes this scene feel like early morning.”',
-    mood: 'curious',
+    state: 'listening',
   },
   {
     title: 'Books & News',
     detail: 'Get the big idea without losing the nuance.',
     sample: '“Here’s the key point, in plain language.”',
-    mood: 'thinking',
+    state: 'thinking',
   },
 ];
 
-const hookMoods: CueOrbMood[] = ['idle', 'curious', 'hype', 'rizz', 'thinking'];
+const hookMoods: UtipalMarkState[] = ['idle', 'listening', 'speaking', 'done', 'thinking'];
 const hookCopy = [
   'Your screen-aware co-pilot, always ready when a thought needs a second brain.',
   'A new message? Utipal can help you find the words.',
@@ -71,6 +73,8 @@ const hookCopy = [
   'Tap the edge pill and watch Utipal wake up.',
   'Nothing happens until you choose to ask.',
 ];
+
+const onboardingSpaceBackground: ImageSourcePropType | null = null;
 
 type OnboardingScreenProps = {
   onComplete?: () => void;
@@ -86,6 +90,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
     setEdgeOrbEnabled,
     completeOnboarding,
   } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const [slide, setSlide] = useState(0);
   const [activeExample, setActiveExample] = useState(0);
   const [hookMood, setHookMood] = useState(0);
@@ -241,13 +246,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
             </Pressable>
           ) : null}
           <View style={styles.brand}>
-            <LinearGradient
-              colors={[theme.accentPrimary, theme.accentSecondary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.brandMark}>
-              <Text style={styles.brandLetter}>u</Text>
-            </LinearGradient>
+            <UtipalLogoMark size={28} color={theme.textPrimary} />
             <Text style={[styles.brandName, { color: theme.textPrimary }]}>Utipal</Text>
           </View>
           <Text style={[styles.counter, { color: theme.textSecondary }]}>
@@ -274,22 +273,25 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
           showsVerticalScrollIndicator={false}>
           <View style={styles.content}>
             <Animated.Text
-              entering={FadeInUp.duration(420)}
+              entering={reduceMotion ? undefined : FadeInUp.duration(420)}
               style={[styles.eyebrow, { color: theme.accentPrimary }]}>
               {slides[slide].eyebrow}
             </Animated.Text>
             <Animated.Text
-              entering={FadeInUp.delay(80).duration(520)}
+              entering={reduceMotion ? undefined : FadeInUp.delay(80).duration(520)}
               style={[styles.heading, { color: theme.textPrimary }]}>
               {slides[slide].title}
             </Animated.Text>
 
             {slide === 0 && (
               <View style={styles.hook}>
-                <Animated.View entering={FadeInDown.delay(130).springify()} style={styles.orbStage}>
-                  <CueOrb
-                    mood={hookMoods[hookMood]}
-                    size={208}
+                <Animated.View
+                  entering={reduceMotion ? undefined : FadeInDown.delay(130).springify()}
+                  style={styles.mascotStage}>
+                  <UtipalLogoMark
+                    animated
+                    state={hookMoods[hookMood]}
+                    size={164}
                     onPress={() => setHookMood((value) => (value + 1) % hookMoods.length)}
                     accessibilityLabel="Tap to see Utipal react"
                   />
@@ -306,7 +308,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                   style={[styles.tapHint, { backgroundColor: theme.surfaceElevated }]}>
                   <View style={[styles.liveDot, { backgroundColor: theme.accentSecondary }]} />
                   <Text style={[styles.tapHintText, { color: theme.textSecondary }]}>
-                    TAP THE ORB TO SAY HELLO
+                    TAP UTI TO SAY HELLO
                   </Text>
                 </Pressable>
               </View>
@@ -335,17 +337,18 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                     }}
                   />
                 </View>
-                <View style={styles.exampleOrb}>
-                  <CueOrb
-                    mood={examples[activeExample].mood}
-                    size={146}
+                <View style={styles.exampleMascot}>
+                  <UtipalLogoMark
+                    animated
+                    state={examples[activeExample].state}
+                    size={132}
                     onPress={() => setActiveExample((value) => (value + 1) % examples.length)}
                     accessibilityLabel={`${examples[activeExample].title} example`}
                   />
                 </View>
                 <Animated.View
                   key={examples[activeExample].sample}
-                  entering={FadeInUp.springify().damping(16)}
+                  entering={reduceMotion ? undefined : FadeInUp.springify().damping(16)}
                   style={[
                     styles.sampleCard,
                     { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
@@ -412,8 +415,13 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
                     <Text style={[styles.previewLine, styles.previewLineShort, { backgroundColor: theme.borderSubtle }]} />
                     <Text style={[styles.previewLine, { backgroundColor: theme.borderSubtle }]} />
                   </View>
-                  <View style={styles.previewOrb}>
-                    <CueOrb mood="fadedEdge" size={70} opacity={0.38} />
+                  <View style={styles.previewMascot}>
+                    <UtipalLogoMark
+                      animated
+                      state="idle"
+                      size={70}
+                      style={styles.mutedMark}
+                    />
                   </View>
                 </View>
                 <View
@@ -544,6 +552,7 @@ function CosmicWelcome({
   onPreview,
 }: CosmicWelcomeProps) {
   const { height } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const [cursorVisible, setCursorVisible] = useState(true);
 
   useEffect(() => {
@@ -577,14 +586,25 @@ function CosmicWelcome({
 
   return (
     <View style={[styles.welcomeRoot, { backgroundColor: theme.background }]}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[theme.background, tokens.colors.effects.cosmicGlow, theme.background]}
-        locations={[0, 0.53, 1]}
-        start={{ x: 0.08, y: 0.12 }}
-        end={{ x: 0.9, y: 0.9 }}
-        style={StyleSheet.absoluteFill}
-      />
+      {onboardingSpaceBackground ? (
+        <ImageBackground
+          pointerEvents="none"
+          source={onboardingSpaceBackground}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={tokens.colors.effects.onboardingReadabilityGradient}
+            style={StyleSheet.absoluteFill}
+          />
+        </ImageBackground>
+      ) : (
+        <LinearGradient
+          pointerEvents="none"
+          colors={tokens.colors.effects.onboardingReadabilityGradient}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {starPositions.map((star, index) => (
         <View
           key={index}
@@ -623,8 +643,9 @@ function CosmicWelcome({
             </Text>
           </View>
           <View style={[styles.welcomeCenter, { minHeight: Math.max(180, height * 0.25) }]}>
+            <UtipalLogoMark size={78} color={theme.textPrimary} />
             <Animated.Text
-              entering={FadeInUp.duration(700)}
+              entering={reduceMotion ? undefined : FadeInUp.duration(700)}
               style={[styles.welcomeWordmark, { color: theme.textPrimary }]}>
               Utipal
             </Animated.Text>
@@ -784,18 +805,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 9,
   },
-  brandMark: {
-    width: 28,
-    height: 28,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandLetter: {
-    color: tokens.ai.onAccent,
-    fontFamily: typography.display,
-    fontSize: 20,
-  },
   brandName: {
     fontFamily: typography.display,
     fontSize: 20,
@@ -844,7 +853,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
-  orbStage: {
+  mascotStage: {
     marginTop: 3,
     marginBottom: 6,
   },
@@ -893,7 +902,7 @@ const styles = StyleSheet.create({
     fontFamily: typography.bodyMedium,
     fontSize: 14,
   },
-  exampleOrb: {
+  exampleMascot: {
     alignSelf: 'center',
     marginTop: -4,
     marginBottom: 7,
@@ -975,10 +984,13 @@ const styles = StyleSheet.create({
   previewLineShort: {
     width: '68%',
   },
-  previewOrb: {
+  previewMascot: {
     position: 'absolute',
     right: -14,
     top: 45,
+  },
+  mutedMark: {
+    opacity: 0.58,
   },
   permissionCard: {
     minHeight: 72,

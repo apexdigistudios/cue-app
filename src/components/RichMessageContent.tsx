@@ -2,8 +2,19 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import Markdown, { type ASTNode, type RenderRules } from 'react-native-markdown-display';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 
+import { MOTION, SCROLL_CONFIG } from '@/theme/motion';
 import { useCueTheme } from '@/theme/ThemeProvider';
 import { tokens } from '@/theme/tokens';
 
@@ -22,8 +33,11 @@ const artifactLabels: Record<string, string> = {
 
 function CopyableFenceCard({ node }: { node: ASTNode }) {
   const { theme } = useCueTheme();
+  const reduceMotion = useReducedMotion();
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sourceInfo = (node as ASTNodeWithSourceInfo).sourceInfo?.trim().toLowerCase() ?? '';
   const language = sourceInfo.split(/\s+/)[0] ?? '';
@@ -51,7 +65,14 @@ function CopyableFenceCard({ node }: { node: ASTNode }) {
   };
 
   return (
-    <View
+    <Animated.View
+      entering={
+        reduceMotion
+          ? undefined
+          : FadeInUp.springify()
+              .damping(MOTION.standardSpring.damping)
+              .stiffness(MOTION.standardSpring.stiffness)
+      }
       style={[
         styles.copyableCard,
         { backgroundColor: theme.surfaceElevated, borderColor: theme.borderSubtle },
@@ -74,26 +95,45 @@ function CopyableFenceCard({ node }: { node: ASTNode }) {
           </Text>
         </Pressable>
       </View>
-      <Text
-        selectable
-        style={[
-          styles.copyableText,
-          {
-            color: theme.textPrimary,
-            fontFamily:
-              label === 'Code'
-                ? tokens.typography.fontFamily.mono
-                : tokens.typography.fontFamily.body,
-          },
-        ]}>
-        {content}
-      </Text>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={!expanded && contentHeight > SCROLL_CONFIG.codeBlockScrollThreshold}
+        onContentSizeChange={(_width, height) => setContentHeight(height)}
+        style={{ maxHeight: expanded ? undefined : SCROLL_CONFIG.codeBlockMaxHeight }}>
+        <Text
+          selectable
+          style={[
+            styles.copyableText,
+            {
+              color: theme.textPrimary,
+              fontFamily:
+                label === 'Code'
+                  ? tokens.typography.fontFamily.mono
+                  : tokens.typography.fontFamily.body,
+            },
+          ]}>
+          {content}
+        </Text>
+      </ScrollView>
+      {contentHeight > SCROLL_CONFIG.codeBlockScrollThreshold ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? `Collapse ${label.toLowerCase()}` : `Expand ${label.toLowerCase()}`}
+          onPress={() => setExpanded((value) => !value)}
+          style={styles.expandBlock}>
+          <Text style={[styles.expandBlockText, { color: theme.accentPrimary }]}>
+            {expanded ? 'Collapse' : 'Expand'}
+          </Text>
+        </Pressable>
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={[styles.copyableError, { color: theme.warning }]}>
           {error}
         </Text>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -102,18 +142,21 @@ const tableRules: RenderRules = {
     <ScrollView
       key={node.key}
       horizontal
-      showsHorizontalScrollIndicator
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
       style={styles.tableScroll}
       contentContainerStyle={styles.tableScrollContent}>
       <View style={styles._VIEW_SAFE_table}>{children}</View>
     </ScrollView>
   ),
   code_block: (node: ASTNode, _children, _parents, styles) => (
-    <View key={node.key} style={styles._VIEW_SAFE_code_block_container}>
-      <Text selectable style={styles.code_block}>
-        {node.content.replace(/\n$/, '')}
-      </Text>
-    </View>
+    <BoundedCodeBlock
+      key={node.key}
+      content={node.content.replace(/\n$/, '')}
+      containerStyle={styles._VIEW_SAFE_code_block_container}
+      textStyle={styles.code_block}
+    />
   ),
   fence: (node: ASTNode) => <CopyableFenceCard key={node.key} node={node} />,
   th: (node: ASTNode, children, _parents, styles) => (
@@ -127,6 +170,46 @@ const tableRules: RenderRules = {
     </View>
   ),
 };
+
+function BoundedCodeBlock({
+  content,
+  containerStyle,
+  textStyle,
+}: {
+  content: string;
+  containerStyle: StyleProp<ViewStyle>;
+  textStyle: StyleProp<TextStyle>;
+}) {
+  const { theme } = useCueTheme();
+  const [expanded, setExpanded] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
+  const isLong = contentHeight > SCROLL_CONFIG.codeBlockScrollThreshold;
+
+  return (
+    <View style={containerStyle}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={!expanded && isLong}
+        onContentSizeChange={(_width, height) => setContentHeight(height)}
+        style={{ maxHeight: expanded ? undefined : SCROLL_CONFIG.codeBlockMaxHeight }}>
+        <Text selectable style={textStyle}>{content}</Text>
+      </ScrollView>
+      {isLong ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? 'Collapse code block' : 'Expand code block'}
+          onPress={() => setExpanded((value) => !value)}
+          style={styles.expandBlock}>
+          <Text style={[styles.expandBlockText, { color: theme.accentPrimary }]}>
+            {expanded ? 'Collapse' : 'Expand'}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
 
 export function RichMessageContent({ content }: { content: string }) {
   const { theme } = useCueTheme();
@@ -286,6 +369,14 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radius.pill,
   },
   copyableButtonText: {
+    fontFamily: tokens.typography.fontFamily.bodyMedium,
+    fontSize: tokens.typography.size.caption,
+  },
+  expandBlock: {
+    alignSelf: 'flex-start',
+    paddingVertical: tokens.spacing.xs,
+  },
+  expandBlockText: {
     fontFamily: tokens.typography.fontFamily.bodyMedium,
     fontSize: tokens.typography.size.caption,
   },

@@ -10,6 +10,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCueTheme } from '@/theme/ThemeProvider';
+import { UtipalLogoMark } from '@/components/UtipalLogoMark';
 import { typography } from '@/theme/typography';
 
 export default function AppTabs() {
@@ -61,7 +62,10 @@ export function CustomTabList(props: TabListProps) {
           styles.innerContainer,
           { backgroundColor: theme.background, borderColor: theme.borderSubtle },
         ]}>
-        <Text style={[styles.brandText, { color: theme.textPrimary }]}>cue</Text>
+        <View style={styles.brandIdentity}>
+          <UtipalLogoMark size={24} color={theme.textPrimary} />
+          <Text style={[styles.brandText, { color: theme.textPrimary }]}>Utipal</Text>
+        </View>
         {props.children}
       </View>
     </View>
@@ -92,6 +96,11 @@ const styles = StyleSheet.create({
   brandText: {
     fontFamily: typography.display,
     fontSize: 19,
+  },
+  brandIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
     marginRight: 'auto',
     paddingHorizontal: 8,
   },
