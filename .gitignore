@@ -49,3 +49,15 @@ example
 # generated native folders
 /ios
 /android
+node_modules/
+.gradle/
+.expo/
+android/build/
+android/.gradle/
+android/app/build/
+dist/
+build/
+.env
+.env*.local
+*.keystore
+*.jks
