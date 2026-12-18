@@ -6,6 +6,7 @@ node_modules/
 # Expo
 .expo/
 dist/
+build/
 web-build/
 expo-env.d.ts
 
@@ -13,6 +14,7 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -38,7 +40,7 @@ supabase/.env
 *service-account*.json
 *service_account*.json
 *serviceAccount*.json
-!google-services.json
+google-services.json
 GoogleService-Info.plist
 
 # typescript
@@ -48,16 +50,7 @@ example
 
 # generated native folders
 /ios
-/android
-node_modules/
 .gradle/
-.expo/
 android/build/
 android/.gradle/
 android/app/build/
-dist/
-build/
-.env
-.env*.local
-*.keystore
-*.jks
